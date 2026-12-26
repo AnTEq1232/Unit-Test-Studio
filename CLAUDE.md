@@ -110,7 +110,8 @@ Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego iden
 
 ## 9. Gemini
 
-- **[DO DECYZJI]** Plan płatny z publicznym demo czy darmowy tylko do użytku własnego. [Regulamin Gemini API](https://ai.google.dev/gemini-api/terms) pozwala udostępniać aplikację użytkownikom z EOG, Szwajcarii i Wielkiej Brytanii tylko w ramach usług płatnych. Do czasu decyzji nie wdrażaj publicznie.
+- Ustalone: używamy darmowego planu, a aplikacja działa tylko na użytek właściciela. Nie udostępniaj jej publicznie: [regulamin Gemini API](https://ai.google.dev/gemini-api/terms) pozwala udostępniać aplikację użytkownikom z EOG, Szwajcarii i Wielkiej Brytanii tylko w ramach usług płatnych. W portfolio pokazujemy kod i nagranie.
+- **[DO DECYZJI]** Czy VPS, Caddy i SSL zostają w MVP, skoro aplikacja nie jest publiczna, czy wystarczy lokalny Docker Compose. Do czasu decyzji niczego nie wdrażaj na VPS.
 - Ten sam regulamin wyklucza aplikacje kierowane do osób poniżej 18 lat lub takie, z których prawdopodobnie będą one korzystać.
 - Nowe integracje Google zaleca budować na Interactions API. Użyj go z `store=false`, żeby kod użytkownika nie był przechowywany jako stan rozmowy **[PROPOZYCJA]**. Dokładny format żądania sprawdź w dokumentacji przed implementacją.
 - Wymuś odpowiedź JSON schematem, a po stronie backendu i tak ją zwaliduj. Niepoprawna lub ucięta odpowiedź to kontrolowany błąd, nie zapis w historii.
