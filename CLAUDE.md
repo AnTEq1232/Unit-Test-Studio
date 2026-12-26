@@ -32,7 +32,7 @@ Poza zakresem (nie implementuj):
 
 ## 3. Stack
 
-- **Backend:** Java 21, Spring Boot 4.1.x (Maven), Spring Web MVC, Spring Data JPA, Spring Security, Validation, Flyway, Bucket4j. Nie używaj przykładów dla Spring Boot 3 bez sprawdzenia: w wersji 4 zmieniły się m.in. nazwy starterów i Jackson.
+- **Backend:** Java 21, Spring Boot 4.2.x (Maven), Spring Web MVC, Spring Data JPA, Spring Security, Validation, Flyway, Bucket4j. Nie używaj przykładów dla Spring Boot 3 bez sprawdzenia: w wersji 4 zmieniły się m.in. nazwy starterów i Jackson.
 - **Frontend:** React 19 **[PROPOZYCJA, w pierwotnym planie 18]**, TypeScript, Vite, Tailwind CSS, Axios, `@monaco-editor/react`.
 - **Baza:** PostgreSQL 16.
 - **AI:** Google Gemini API za interfejsem `AiTestGeneratorClient`. Model z `GEMINI_MODEL`, domyślnie `gemini-3.8-flash`.
