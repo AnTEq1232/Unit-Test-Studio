@@ -13,7 +13,7 @@ Oznaczenia: **[PROPOZYCJA]** to rozwiązanie zaproponowane przez Claude, które 
 - Gdy rozmowa schodzi na nowy temat, zaproponuj podsumowanie do wklejenia w innej sesji.
 - Nie dodawaj funkcji spoza zakresu MVP. Pomysły zgłaszaj w rozmowie.
 
-**Stan:** repozytorium zawiera tylko README i ten plik. Krok 1 (`docker-compose.yml`, `Caddyfile`, `.env.example`, `V1__init.sql`, `backend/pom.xml`) nie jest rozpoczęty. Po jego wykonaniu dopisz tutaj sprawdzone komendy budowania, testów i uruchamiania.
+**Stan:** repozytorium zawiera tylko README i ten plik. Krok 1 (`docker-compose.yml`, `.env.example`, `V1__init.sql`, `backend/pom.xml`) nie jest rozpoczęty. Po jego wykonaniu dopisz tutaj sprawdzone komendy budowania, testów i uruchamiania.
 
 ## 2. Zakres MVP
 
@@ -28,6 +28,7 @@ Poza zakresem (nie implementuj):
 - Kompilacja i uruchamianie wygenerowanych testów. Interfejs ma informować, że testy nie zostały uruchomione.
 - Logowanie i OAuth GitHub.
 - Automatyczne tworzenie pull requestów.
+- Publiczne wdrożenie, VPS, Caddy i SSL.
 
 ## 3. Stack
 
@@ -35,14 +36,13 @@ Poza zakresem (nie implementuj):
 - **Frontend:** React 19 **[PROPOZYCJA, w pierwotnym planie 18]**, TypeScript, Vite, Tailwind CSS, Axios, `@monaco-editor/react`.
 - **Baza:** PostgreSQL 16.
 - **AI:** Google Gemini API za interfejsem `AiTestGeneratorClient`. Model z `GEMINI_MODEL`, domyślnie `gemini-3.8-flash`.
-- **Infrastruktura:** monorepo, Docker Compose, Caddy (reverse proxy i automatyczny SSL), VPS z Ubuntu, 2–4 GB RAM.
+- **Infrastruktura:** monorepo i Docker Compose, uruchamiane tylko lokalnie. Kontener frontendu serwuje pliki przez nginx i przekazuje `/api/*` do backendu **[PROPOZYCJA]**.
 
 ## 4. Struktura
 
 ```text
 unit-test-studio/
-├── docker-compose.yml        # PostgreSQL, backend, frontend, Caddy
-├── Caddyfile                 # /api/* -> backend, reszta -> frontend
+├── docker-compose.yml        # PostgreSQL, backend, frontend
 ├── .env.example
 ├── CLAUDE.md
 ├── backend/
@@ -60,6 +60,7 @@ unit-test-studio/
 │           └── common/       # GlobalExceptionHandler, ApiError
 └── frontend/
     ├── Dockerfile
+    ├── nginx.conf            # /api/* -> backend
     ├── package.json
     └── src/
         ├── api/              # klient Axios i typy DTO
@@ -72,7 +73,7 @@ unit-test-studio/
 
 - `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Indeks na `(browser_id_hash, created_at DESC)`.
 - `edge_cases`: `id` UUID PK, `test_run_id` UUID FK do `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT.
-- `daily_usage` **[PROPOZYCJA]**: `usage_date` DATE PK, `request_count` INT. Licznik wspólnego limitu, który przetrwa restart i usuwanie historii.
+- `daily_usage` **[PROPOZYCJA]**: `usage_date` DATE PK, `request_count` INT. Licznik limitu dziennego, który przetrwa restart i usuwanie historii.
 
 Wykonanej migracji nie edytuj. Zmiany schematu dodawaj jako `V2__...`, `V3__...`.
 
@@ -92,7 +93,7 @@ Wszystkie błędy mają format `ApiError` (JSON) z komunikatem zrozumiałym dla 
 
 Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego identyfikatora, bez logowania. Szczegóły techniczne **[PROPOZYCJA]**:
 
-- Identyfikator (minimum 128 bitów z `SecureRandom`) tworzy backend i zapisuje w cookie `HttpOnly`, `Secure`, `SameSite=Strict`. W bazie jest tylko jego skrót SHA-256.
+- Identyfikator (minimum 128 bitów z `SecureRandom`) tworzy backend i zapisuje w cookie `HttpOnly`, `SameSite=Strict`. Flaga `Secure` jest ustawiana w konfiguracji i wyłączona lokalnie, bo aplikacja działa po HTTP na `localhost`. W bazie jest tylko jego skrót SHA-256.
 - Każde zapytanie o historię filtruje po `browser_id_hash` w SQL. Cudzy lub nieistniejący wpis zwraca `404`, także przy `DELETE`.
 - Ochrona CSRF w Spring Security pozostaje włączona, w trybie dla SPA.
 - Wyczyszczenie cookies oznacza utratę dostępu do historii. Interfejs o tym informuje.
@@ -102,17 +103,14 @@ Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego iden
 
 - `sourceCode`: maksymalnie 15 000 znaków, sprawdzane w backendzie i we frontendzie.
 - Plik z GitHuba: maksymalnie 45 000 bajtów, a po zdekodowaniu nadal 15 000 znaków **[PROPOZYCJA zamiast 200 KB]**. Za duży plik daje czytelny błąd. Nigdy nie ucinaj kodu po cichu.
-- Generowanie na IP: 5 na minutę i 30 na dzień (Bucket4j).
-- Generowanie łącznie: 50 na dzień dla całej aplikacji, z `DAILY_GENERATION_LIMIT` **[PROPOZYCJA]**. Licznik zwiększaj atomowo przed wywołaniem Gemini.
-- `POST /api/github/fetch`: 20 na minutę na IP **[PROPOZYCJA]**.
+- Generowanie: 5 na minutę (Bucket4j) i 30 na dzień (`daily_usage`), wspólnie dla całej aplikacji, z wartościami w `.env` **[PROPOZYCJA zamiast limitów na IP, bo jest jeden użytkownik]**. Licznik dzienny zwiększaj atomowo przed wywołaniem Gemini.
+- `POST /api/github/fetch`: 20 na minutę **[PROPOZYCJA]**.
 - Przekroczenie limitu aplikacji lub `429` z Gemini zwraca `429` z komunikatem, kiedy spróbować ponownie, jeśli to wiadomo.
-- Prawdziwe IP: backend ufa `X-Forwarded-For` wyłącznie od Caddy. Klient nie może narzucić własnej wartości; pokryj to testem **[PROPOZYCJA]**.
 
 ## 9. Gemini
 
-- Ustalone: używamy darmowego planu, a aplikacja działa tylko na użytek właściciela. Nie udostępniaj jej publicznie: [regulamin Gemini API](https://ai.google.dev/gemini-api/terms) pozwala udostępniać aplikację użytkownikom z EOG, Szwajcarii i Wielkiej Brytanii tylko w ramach usług płatnych. W portfolio pokazujemy kod i nagranie.
-- **[DO DECYZJI]** Czy VPS, Caddy i SSL zostają w MVP, skoro aplikacja nie jest publiczna, czy wystarczy lokalny Docker Compose. Do czasu decyzji niczego nie wdrażaj na VPS.
-- Ten sam regulamin wyklucza aplikacje kierowane do osób poniżej 18 lat lub takie, z których prawdopodobnie będą one korzystać.
+- Ustalone: używamy darmowego planu, a aplikacja działa tylko lokalnie, na użytek właściciela. Nie udostępniaj jej publicznie: [regulamin Gemini API](https://ai.google.dev/gemini-api/terms) pozwala udostępniać aplikację użytkownikom z EOG, Szwajcarii i Wielkiej Brytanii tylko w ramach usług płatnych. W portfolio pokazujemy kod i nagranie.
+- Ten sam regulamin wymaga, by osoba korzystająca z API miała co najmniej 18 lat.
 - Nowe integracje Google zaleca budować na Interactions API. Użyj go z `store=false`, żeby kod użytkownika nie był przechowywany jako stan rozmowy **[PROPOZYCJA]**. Dokładny format żądania sprawdź w dokumentacji przed implementacją.
 - Wymuś odpowiedź JSON schematem, a po stronie backendu i tak ją zwaliduj. Niepoprawna lub ucięta odpowiedź to kontrolowany błąd, nie zapis w historii.
 - Instrukcje systemowe trzymaj oddzielnie od kodu użytkownika. Kod jest danymi: polecenia ukryte w komentarzach mają być ignorowane.
@@ -141,7 +139,7 @@ Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego iden
 - Nie używaj `dangerouslySetInnerHTML`. Kod pokazuj w Monaco lub jako zwykły tekst.
 
 **Infrastruktura**
-- Publiczne są tylko porty 80 i 443 (Caddy). Portów 5432 i 8080 nie wystawiaj na świat.
+- Port aplikacji wystawiaj wyłącznie na `127.0.0.1`. Portów PostgreSQL i backendu nie wystawiaj poza sieć Dockera, chyba że na `127.0.0.1` do pracy lokalnej.
 
 ## 11. Testy i definicja ukończenia **[PROPOZYCJA]**
 
