@@ -4,6 +4,10 @@ A web application that generates unit tests and a list of edge cases for pasted 
 
 It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). The generated tests are not run, so check them in your own project.
 
+![Generating tests for a sample class, looking at the edge cases, opening a file from GitHub, and switching to the light theme](docs/demo.gif)
+
+_The recording shows the real interface with a saved, unchanged answer from Gemini (`gemini-3.5-flash-lite`), which took 2 seconds. On the free plan an answer can also take a few minutes._
+
 **Built with:** Java 21, Spring Boot 4, PostgreSQL 16, React 19, TypeScript, Tailwind CSS, Monaco Editor, Google Gemini API, Docker Compose.
 
 ## Running it
@@ -118,6 +122,7 @@ The application can report errors and timings to [Sentry](https://sentry.io). Th
 | Path | Contents |
 |---|---|
 | `CLAUDE.md` | Project decisions |
+| `docs/demo.gif` | The recording shown above |
 | `docker-compose.yml` | The database, the backend and the interface |
 | `backend/Dockerfile`, `frontend/Dockerfile` | How the two parts are built |
 | `frontend/nginx.conf` | Serves the page and forwards `/api` |
