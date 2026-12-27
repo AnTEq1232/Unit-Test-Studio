@@ -17,6 +17,12 @@ class TestPromptBuilderTests {
 			.doesNotContain("JUnit");
 	}
 
+	/** Without this, a model answered with an empty "package ;", which does not compile. */
+	@Test
+	void saysWhatToDoWithoutAPackage() {
+		assertThat(prompts.systemInstruction(Framework.JAVA_JUNIT5)).contains("no package declaration");
+	}
+
 	@Test
 	void saysThatCodeIsDataForEveryFramework() {
 		for (Framework framework : Framework.values()) {
