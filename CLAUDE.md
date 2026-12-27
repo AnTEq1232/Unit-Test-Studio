@@ -13,7 +13,12 @@ Wszystko w tym pliku jest ustalone z właścicielem. Zmiany ustaleń najpierw z 
 - Gdy rozmowa schodzi na nowy temat, zaproponuj podsumowanie do wklejenia w innej sesji.
 - Nie dodawaj funkcji spoza zakresu MVP. Pomysły zgłaszaj w rozmowie.
 
-**Stan:** repozytorium zawiera tylko README i ten plik. Krok 1 (`docker-compose.yml`, `.env.example`, `V1__init.sql`, `backend/pom.xml`) nie jest rozpoczęty. Po jego wykonaniu dopisz tutaj sprawdzone komendy budowania, testów i uruchamiania.
+**Stan:** krok 1 (`docker-compose.yml` z PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` i szkielet aplikacji) jest gotowy. Usługi backendu i frontendu w Compose dojdą razem z ich plikami `Dockerfile`.
+
+**Sprawdzone komendy** (Windows, Docker Desktop musi działać):
+- Baza: `docker compose up -d --wait` w katalogu głównym, po utworzeniu `.env` z `.env.example`.
+- Build i testy: `.\mvnw.cmd verify` w `backend/`.
+- Uruchomienie: `.\mvnw.cmd spring-boot:run` w `backend/`.
 
 ## 2. Zakres MVP
 
