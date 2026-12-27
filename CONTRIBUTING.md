@@ -34,6 +34,8 @@ You need your own Gemini API key only to generate tests in the running applicati
 4. Update the README or `CLAUDE.md` if your change makes them out of date.
 5. Open a pull request to `main` and fill in the template.
 
+The owner reviews every pull request and is the only person who merges into `main`.
+
 A few rules that are easy to miss:
 
 - Code, comments, documentation, commit messages and the application's texts are in English.
