@@ -8,7 +8,7 @@ import java.util.UUID;
 /** A whole run as returned by the API. The browser hash is deliberately left out. */
 public record TestRunDetails(UUID id, String sourceName, String sourceUrl, Framework framework, String sourceCode,
 		String generatedTestCode, String modelUsed, Integer tokensUsed, Instant createdAt,
-		List<EdgeCaseDetails> edgeCases, ExecutionDetails execution) {
+		List<EdgeCaseDetails> edgeCases, ExecutionDetails execution, RepairStatus repair) {
 
 	/** The test name and the reason to fail are null in runs saved before they existed. */
 	public record EdgeCaseDetails(UUID id, String title, EdgeCaseCategory category, String description, String testName,
@@ -36,7 +36,20 @@ public record TestRunDetails(UUID id, String sourceName, String sourceUrl, Frame
 			.toList();
 		return new TestRunDetails(run.getId(), run.getSourceName(), run.getSourceUrl(), run.getFramework(),
 				run.getSourceCode(), run.getGeneratedTestCode(), run.getModelUsed(), run.getTokensUsed(),
-				run.getCreatedAt(), edgeCases, execution(run));
+				run.getCreatedAt(), edgeCases, execution(run), repair(run));
+	}
+
+	/** Null when the tests do not need a repair. A failed test does not: it may show a bug in the code. */
+	private static RepairStatus repair(TestRun run) {
+		if (run.getRepairStatus() != null || run.getExecutionStatus() == null) {
+			return run.getRepairStatus();
+		}
+		boolean needed = switch (run.getExecutionStatus()) {
+			case TEST_DOES_NOT_COMPILE, NO_TESTS -> true;
+			case COMPLETED -> run.getTestResults().stream().anyMatch(test -> test.getOutcome() == TestOutcome.BROKEN);
+			case NEEDS_OTHER_CODE, CODE_DOES_NOT_COMPILE, TIMED_OUT, CRASHED -> false;
+		};
+		return needed ? RepairStatus.POSSIBLE : null;
 	}
 
 	private static ExecutionDetails execution(TestRun run) {

@@ -1,4 +1,4 @@
-import type { TestExecution, TestResult } from "../api/types";
+import type { RepairStatus, TestExecution, TestResult } from "../api/types";
 
 export const NOT_RUN = "These tests have not been run. Check them in your project.";
 
@@ -10,8 +10,15 @@ export interface ExecutionSummary {
   text: string;
 }
 
-/** One line about a finished run. */
-export function summarize({ status, detail, tests }: TestExecution): ExecutionSummary {
+/** One line about a finished run and its repair. */
+export function summarize(execution: TestExecution, repair: RepairStatus | null): ExecutionSummary {
+  const summary = describe(execution);
+  if (repair === "REPAIRED") return { ...summary, text: `${summary.text} Incorrect tests were fixed automatically.` };
+  if (repair === "FAILED") return { ...summary, text: `${summary.text} An automatic fix did not work.` };
+  return summary;
+}
+
+function describe({ status, detail, tests }: TestExecution): ExecutionSummary {
   switch (status) {
     case "COMPLETED":
       return summarizeTests(tests);

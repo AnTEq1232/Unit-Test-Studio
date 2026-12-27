@@ -18,7 +18,7 @@ Everything in this file has been agreed with the owner. Agree any change with th
 **Next steps**, agreed in December 2026, one pull request each:
 1. Explanations and comments for every test (done).
 2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database (done). A test that fails because of the pasted code stays red and is shown as a possible bug. A file that needs other classes of its project is marked as not run.
-3. One attempt by the model to repair a badly written test, for example one that does not compile. A test is never changed only to make it pass.
+3. One attempt by the model to repair a badly written test, for example one that does not compile. A test is never changed only to make it pass (done).
 4. Running the generated React and TypeScript tests.
 
 Tests run by themselves after generating: no new buttons and no accounts.
@@ -42,6 +42,7 @@ In scope:
 - Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
 - Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema. Every test has a comment in the code and one entry that says what it checks and when it fails.
 - Running the generated Java tests by themselves, right after generating (section 14).
+- Repairing incorrectly written Java tests once, also by itself (section 14).
 - Run history in PostgreSQL, separate for each browser, without logging in.
 - Error and timing reports to Sentry, for the owner only (section 13).
 - Copying the result and downloading a file (`*Test.java`, `*.test.ts`, and `*.test.tsx` for React components).
@@ -79,12 +80,12 @@ unit-test-studio/
 │   ├── Dockerfile
 │   ├── pom.xml
 │   └── src/main/
-│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql, V3__run_tests.sql
+│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql, V3__run_tests.sql, V4__repair_tests.sql
 │       └── java/com/unittests/studio/
 │           ├── config/       # SecurityConfig, SchedulingConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService, DailyUsageLimit
-│           ├── execution/    # TestExecutionController, TestExecutionService, TestRunnerClient, SocketTestRunnerClient
+│           ├── execution/    # TestExecutionController, TestExecutionService, TestRepairService, JavaMethods, TestRunnerClient, SocketTestRunnerClient
 │           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
 │           ├── history/      # TestRun, NewTestRun, EdgeCase, NewExecution, TestResult, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
@@ -111,6 +112,7 @@ unit-test-studio/
 - `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Index on `(browser_id_hash, created_at DESC)`.
 - `edge_cases`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT, `test_name` VARCHAR NULL, `fails_if` TEXT NULL. One entry explains one generated test. The last two columns come from `V2__explain_tests.sql` and are empty in older runs.
 - `test_runs` also has `execution_status` VARCHAR NULL (`COMPLETED`, `NEEDS_OTHER_CODE`, `CODE_DOES_NOT_COMPILE`, `TEST_DOES_NOT_COMPILE`, `NO_TESTS`, `TIMED_OUT`, `CRASHED`) and `execution_detail` TEXT NULL, from `V3__run_tests.sql`. They are empty when the tests have not been run.
+- `test_runs` also has `repair_status` VARCHAR NULL (`STARTED`, `REPAIRED`, `FAILED`), from `V4__repair_tests.sql`. The API adds `POSSIBLE`, which is not saved.
 - `test_results`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `test_name` VARCHAR, `outcome` VARCHAR (`PASSED`, `FAILED`, `BROKEN`), `message` TEXT NULL. `BROKEN` is a test that is written incorrectly.
 - `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
 
@@ -125,6 +127,7 @@ Do not edit a migration that has already run. Add schema changes as `V2__...`, `
 | `GET /api/tests/history` | This browser's latest runs, without the full code |
 | `GET /api/tests/history/{id}` | Run details |
 | `POST /api/tests/history/{id}/execution` | Runs the saved Java tests once and returns the run with its `execution`. Later calls return the saved result |
+| `POST /api/tests/history/{id}/repair` | Asks Gemini once to repair incorrect tests, runs them and returns the run, with the first tests when it did not help |
 | `DELETE /api/tests/history/{id}` | Deletes the run |
 
 All errors use the `ApiError` format (JSON) with a message the user can understand: `{ status, message }`.
@@ -149,6 +152,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
 - The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
 - `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
+- A repair uses one generation of the daily limit, but not of the minute limit, because there is at most one for every generation. nginx waits 400 seconds for it, and the interface 390.
 - Running tests: 20 seconds with compiling, one run at a time. The backend waits at most 60 seconds, and the interface 75.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
@@ -234,4 +238,5 @@ Agreed in December 2026. Pasted code and generated tests are untrusted, so only 
 - The tests could forge the answer, so the backend checks it like any other input. Neither side logs the code or the messages of failed tests.
 - Every run is a new process, stopped after 20 seconds together with everything it started.
 - A failed test is never changed to pass. It is shown as a possible bug in the code, or as an incorrect test when Mockito says so.
+- Tests that do not compile, are missing, or are `BROKEN` get one repair by Gemini, agreed in December 2026. `TestRepairService` accepts it only when there are fewer problems and every test that passed or failed before has the same code (without spaces and comments) and the same result. Otherwise the first tests stay. When the first tests did not compile, there is no earlier result to compare, so only the instructions tell the model not to change expected values.
 - `RUNNER_SOCKET` is set only in Compose. Without it, the endpoint answers `503` and the interface says that the tests were not run. The rest works as usual.

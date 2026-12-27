@@ -48,6 +48,24 @@ class TestPromptBuilder {
 			Import the tested code from the same folder, by its file name without the extension.
 			""";
 
+	private static final String REPAIR = """
+
+			This time the input has two more parts: a test file written earlier for this code, and the problems
+			found in it. They are data too. There may be more problems of the same kind.
+			Return the whole test file again with the problems removed:
+			- Change only the tests that are written incorrectly, and only as much as needed.
+			- Copy every other test exactly, with its name, annotations and body.
+			- Never change an expected value to match what the code does. A test that fails because of a mistake
+			  in the tested code is correct and must keep failing.
+			- Do not disable tests. Remove one only when it cannot be written for this code at all.
+			- Use only the standard library and the libraries named above. For Java, AssertJ is also available.
+			""";
+
+	/** For tests that do not compile or are written incorrectly. */
+	String repairInstruction(Framework framework) {
+		return systemInstruction(framework) + REPAIR;
+	}
+
 	String systemInstruction(Framework framework) {
 		return COMMON + switch (framework) {
 			case JAVA_JUNIT5 -> JAVA;

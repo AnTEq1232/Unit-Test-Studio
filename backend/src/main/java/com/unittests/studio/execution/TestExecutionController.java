@@ -15,10 +15,14 @@ class TestExecutionController {
 
 	private final TestExecutionService executions;
 
+	private final TestRepairService repairs;
+
 	private final BrowserIdentity browserIdentity;
 
-	TestExecutionController(TestExecutionService executions, BrowserIdentity browserIdentity) {
+	TestExecutionController(TestExecutionService executions, TestRepairService repairs,
+			BrowserIdentity browserIdentity) {
 		this.executions = executions;
+		this.repairs = repairs;
 		this.browserIdentity = browserIdentity;
 	}
 
@@ -26,6 +30,12 @@ class TestExecutionController {
 	@PostMapping("/api/tests/history/{id}/execution")
 	TestRunDetails execute(@PathVariable UUID id, HttpServletRequest request, HttpServletResponse response) {
 		return executions.execute(id, browserIdentity.resolveHash(request, response));
+	}
+
+	/** Works only once for a run, and only when its tests are written incorrectly. */
+	@PostMapping("/api/tests/history/{id}/repair")
+	TestRunDetails repair(@PathVariable UUID id, HttpServletRequest request, HttpServletResponse response) {
+		return repairs.repair(id, browserIdentity.resolveHash(request, response));
 	}
 
 }

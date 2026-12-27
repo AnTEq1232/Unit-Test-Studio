@@ -106,6 +106,19 @@ class GeminiTestGeneratorServiceTests {
 	}
 
 	@Test
+	void sendsTheTestsAndTheProblemsAsDataForARepair() {
+		geminiAnswers(200, interaction("completed", VALID_ANSWER));
+
+		service(KEY).repair("Cart.java", CODE, "class Old {}", "line 1: wrong", Framework.JAVA_JUNIT5);
+
+		JsonNode request = requests.getFirst();
+		assertThat(request.path("system_instruction").asString()).contains("problems").doesNotContain("Old", "line 1");
+		assertThat(request.path("input").size()).isEqualTo(4);
+		assertThat(request.path("input").get(2).path("text").asString()).isEqualTo("class Old {}");
+		assertThat(request.path("input").get(3).path("text").asString()).isEqualTo("line 1: wrong");
+	}
+
+	@Test
 	void truncatedAnswerIsAnError() {
 		geminiAnswers(200, interaction("incomplete", VALID_ANSWER));
 

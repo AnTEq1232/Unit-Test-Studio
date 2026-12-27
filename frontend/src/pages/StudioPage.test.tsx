@@ -13,6 +13,7 @@ vi.mock("../api/client", async (original) => ({
   fetchGithubFile: vi.fn(),
   generateTests: vi.fn(),
   runTests: vi.fn(),
+  repairTests: vi.fn(),
 }));
 
 const RUN: TestRun = {
@@ -36,6 +37,7 @@ const RUN: TestRun = {
     },
   ],
   execution: null,
+  repair: null,
 };
 
 const EXECUTED: TestRun = {
@@ -232,6 +234,47 @@ describe("running the tests", () => {
     await act(async () => finish());
     expect(screen.queryByText(/passed/)).toBeNull();
     screen.getByText(/Paste code on the left/);
+  });
+
+  describe("when the tests are written incorrectly", () => {
+    const INCORRECT: TestRun = {
+      ...RUN,
+      execution: { status: "TEST_DOES_NOT_COMPILE", detail: "line 1: ';' expected", tests: [] },
+      repair: "POSSIBLE",
+    };
+
+    it("repairs them once and shows the new tests", async () => {
+      let finish = () => {};
+      const repaired: TestRun = { ...EXECUTED, generatedTestCode: "class Repaired {}", repair: "REPAIRED" };
+      vi.mocked(api.runTests).mockResolvedValue(INCORRECT);
+      vi.mocked(api.repairTests).mockReturnValue(new Promise((resolve) => (finish = () => resolve(repaired))));
+      await generate();
+      await screen.findByText(/Fixing the tests…/);
+      expect(screen.getByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", RUN.generatedTestCode);
+
+      finish();
+      await screen.findByText("1 of 1 test passed. Incorrect tests were fixed automatically.");
+      expect(screen.getByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", "class Repaired {}");
+      expect(api.repairTests).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the first tests and the reason when the repair fails", async () => {
+      vi.mocked(api.runTests).mockResolvedValue(INCORRECT);
+      vi.mocked(api.repairTests).mockRejectedValue(new Error());
+      await generate();
+      await screen.findByText(/^Not run: the generated tests do not compile/);
+      expect(screen.getByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", RUN.generatedTestCode);
+    });
+
+    it("does not repair a test that may show a bug", async () => {
+      vi.mocked(api.runTests).mockResolvedValue({
+        ...RUN,
+        execution: { status: "COMPLETED", detail: null, tests: [{ testName: "emptyBasket", outcome: "FAILED", message: null }] },
+      });
+      await generate();
+      await screen.findByText("1 of 1 test failed.");
+      expect(api.repairTests).not.toHaveBeenCalled();
+    });
   });
 
   it("does not run TypeScript tests", async () => {

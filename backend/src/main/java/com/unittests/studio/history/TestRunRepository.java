@@ -39,6 +39,42 @@ interface TestRunRepository extends Repository<TestRun, UUID> {
 			""")
 	int markExecuted(UUID id, String browserIdHash, ExecutionStatus status, String detail);
 
+	/** Returns 1 only for the first attempt, so a run is never repaired twice. */
+	@Modifying(clearAutomatically = true)
+	@Query("""
+			UPDATE TestRun r SET r.repairStatus = STARTED
+			WHERE r.id = :id AND r.browserIdHash = :browserIdHash AND r.repairStatus IS NULL
+			""")
+	int startRepair(UUID id, String browserIdHash);
+
+	@Modifying(clearAutomatically = true)
+	@Query("""
+			UPDATE TestRun r SET r.repairStatus = FAILED
+			WHERE r.id = :id AND r.browserIdHash = :browserIdHash AND r.repairStatus = STARTED
+			""")
+	int failRepair(UUID id, String browserIdHash);
+
+	/** Replaces the tests. The old explanations and results have to be deleted separately. */
+	@Modifying(clearAutomatically = true)
+	@Query("""
+			UPDATE TestRun r SET r.repairStatus = REPAIRED, r.generatedTestCode = :testCode,
+			    r.tokensUsed = coalesce(r.tokensUsed + :tokensUsed, r.tokensUsed, :tokensUsed),
+			    r.executionStatus = :status, r.executionDetail = :detail
+			WHERE r.id = :id AND r.browserIdHash = :browserIdHash AND r.repairStatus = STARTED
+			""")
+	int finishRepair(UUID id, String browserIdHash, String testCode, Integer tokensUsed, ExecutionStatus status,
+			String detail);
+
+	@Modifying
+	@Query(value = "DELETE FROM edge_cases WHERE test_run_id = :id", nativeQuery = true)
+	void deleteEdgeCases(UUID id);
+
+	@Modifying
+	@Query(value = "DELETE FROM test_results WHERE test_run_id = :id", nativeQuery = true)
+	void deleteTestResults(UUID id);
+
+	void flush();
+
 	/** Returns the number of deleted runs. The database removes their edge cases (ON DELETE CASCADE). */
 	@Modifying
 	@Query("DELETE FROM TestRun r WHERE r.id = :id AND r.browserIdHash = :browserIdHash")

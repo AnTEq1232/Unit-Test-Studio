@@ -59,6 +59,10 @@ class TestRun {
 
 	private String executionDetail;
 
+	/** Null when the tests did not need a repair or nobody has tried it. */
+	@Enumerated(EnumType.STRING)
+	private RepairStatus repairStatus;
+
 	@OneToMany(cascade = CascadeType.PERSIST)
 	@JoinColumn(name = "test_run_id", nullable = false, updatable = false)
 	private List<TestResult> testResults = new ArrayList<>();
@@ -126,6 +130,10 @@ class TestRun {
 
 	String getExecutionDetail() {
 		return executionDetail;
+	}
+
+	RepairStatus getRepairStatus() {
+		return repairStatus;
 	}
 
 	List<TestResult> getTestResults() {

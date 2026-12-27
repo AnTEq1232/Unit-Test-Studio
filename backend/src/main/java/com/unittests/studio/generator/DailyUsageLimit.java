@@ -18,7 +18,7 @@ import org.springframework.util.Assert;
  * the limit. A day starts at midnight Pacific time, when Google renews its own daily quota.
  */
 @Component
-class DailyUsageLimit {
+public class DailyUsageLimit {
 
 	private static final ZoneId QUOTA_ZONE = ZoneId.of("America/Los_Angeles");
 
@@ -39,7 +39,7 @@ class DailyUsageLimit {
 	 * Uses one generation or fails with 429. Checking and increasing the counter is one SQL
 	 * statement, so simultaneous requests cannot exceed the limit.
 	 */
-	void use() {
+	public void use() {
 		ZonedDateTime now = clock.instant().atZone(QUOTA_ZONE);
 		LocalDate today = now.toLocalDate();
 		int updated = jdbc.sql("""

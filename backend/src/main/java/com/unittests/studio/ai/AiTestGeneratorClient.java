@@ -11,4 +11,10 @@ public interface AiTestGeneratorClient {
 	 */
 	AiResultDto generate(String sourceName, String sourceCode, Framework framework);
 
+	/**
+	 * Returns the whole test file again, with the described problems removed.
+	 * @throws com.unittests.studio.common.ApiException when the model gives no usable answer
+	 */
+	AiResultDto repair(String sourceName, String sourceCode, String testCode, String problems, Framework framework);
+
 }

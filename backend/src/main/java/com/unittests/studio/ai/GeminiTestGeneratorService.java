@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.unittests.studio.common.ApiException;
 import com.unittests.studio.history.Framework;
@@ -88,12 +89,23 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 
 	@Override
 	public AiResultDto generate(String sourceName, String sourceCode, Framework framework) {
+		return ask(prompts.systemInstruction(framework), sourceName, sourceCode);
+	}
+
+	@Override
+	public AiResultDto repair(String sourceName, String sourceCode, String testCode, String problems,
+			Framework framework) {
+		return ask(prompts.repairInstruction(framework), sourceName, sourceCode, testCode, problems);
+	}
+
+	/** The input is untrusted, so it is always kept apart from the instruction. */
+	private AiResultDto ask(String instruction, String... input) {
 		// Checked here, because the HTTP client would repeat a malformed key in its error message
 		if (!PRINTABLE_ASCII.matcher(apiKey).matches()) {
 			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
 					"The Gemini key is missing or invalid. Set GEMINI_API_KEY in .env and restart the backend.");
 		}
-		JsonNode interaction = send(requestBody(sourceName, sourceCode, framework));
+		JsonNode interaction = send(requestBody(instruction, input));
 		String status = interaction.path("status").asString("");
 		if (status.equals("incomplete")) {
 			throw badGateway("Gemini's answer was cut off. Try again with shorter code.");
@@ -109,12 +121,12 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 				tokens.isInt() ? tokens.asInt() : null);
 	}
 
-	private Map<String, Object> requestBody(String sourceName, String sourceCode, Framework framework) {
+	private Map<String, Object> requestBody(String instruction, String... input) {
 		return Map.of("model", model,
 				// Asks Google not to keep the conversation
 				"store", false,
-				"system_instruction", prompts.systemInstruction(framework),
-				"input", List.of(text(sourceName), text(sourceCode)),
+				"system_instruction", instruction,
+				"input", Stream.of(input).map(GeminiTestGeneratorService::text).toList(),
 				"generation_config", Map.of("max_output_tokens", MAX_OUTPUT_TOKENS),
 				"response_format", Map.of("type", "text", "mime_type", "application/json", "schema", answerSchema));
 	}

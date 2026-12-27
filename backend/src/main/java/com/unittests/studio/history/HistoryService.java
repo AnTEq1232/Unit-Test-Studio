@@ -44,6 +44,35 @@ public class HistoryService {
 		return TestRunDetails.from(run);
 	}
 
+	/** Returns false when a repair has been tried before. */
+	@Transactional
+	public boolean startRepair(UUID id, String browserIdHash) {
+		return runs.startRepair(id, browserIdHash) == 1;
+	}
+
+	/** Replaces the tests, their explanations and results. Works only after {@link #startRepair}. */
+	@Transactional
+	public TestRunDetails saveRepair(UUID id, String browserIdHash, String testCode,
+			List<NewTestRun.NewEdgeCase> edgeCases, Integer tokensUsed, NewExecution execution) {
+		if (runs.finishRepair(id, browserIdHash, testCode, tokensUsed, execution.status(), execution.detail()) == 0) {
+			throw notFound();
+		}
+		runs.deleteEdgeCases(id);
+		runs.deleteTestResults(id);
+		TestRun run = runs.findOwned(id, browserIdHash).orElseThrow(HistoryService::notFound);
+		edgeCases.forEach(edge -> run.getEdgeCases().add(new EdgeCase(edge)));
+		execution.tests().forEach(test -> run.getTestResults().add(new TestResult(test)));
+		// Gives the new explanations their ids
+		runs.flush();
+		return TestRunDetails.from(run);
+	}
+
+	@Transactional
+	public TestRunDetails failRepair(UUID id, String browserIdHash) {
+		runs.failRepair(id, browserIdHash);
+		return get(id, browserIdHash);
+	}
+
 	@Transactional
 	void delete(UUID id, String browserIdHash) {
 		if (runs.deleteOwned(id, browserIdHash) == 0) {

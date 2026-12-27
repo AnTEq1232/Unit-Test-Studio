@@ -39,6 +39,9 @@ export interface TestExecution {
   tests: TestResult[];
 }
 
+/** POSSIBLE means that the tests are written incorrectly and nobody has tried to repair them yet. */
+export type RepairStatus = "POSSIBLE" | "STARTED" | "REPAIRED" | "FAILED";
+
 export interface TestRunSummary {
   id: string;
   sourceName: string;
@@ -55,6 +58,8 @@ export interface TestRun extends TestRunSummary {
   edgeCases: EdgeCase[];
   /** Null when the tests have not been run. */
   execution: TestExecution | null;
+  /** Null when the tests do not need a repair. */
+  repair: RepairStatus | null;
 }
 
 export interface GithubFile {
