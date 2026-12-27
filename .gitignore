@@ -15,3 +15,7 @@ Thumbs.db
 
 # Python cache of the design skills
 __pycache__/
+
+# Frontend
+node_modules/
+dist/

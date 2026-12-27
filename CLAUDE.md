@@ -13,12 +13,16 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - When the conversation moves to a new topic, offer a summary to paste into another session.
 - Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub) and step 4 (generating tests with Gemini and saving them in the history) are done. The interface is next. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history) and step 5 (the interface) are done. Step 6 is next: `Dockerfile`s, the final README and a recording. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
 
 **Verified commands** (Windows, Docker Desktop must be running):
 - Database: `docker compose up -d --wait` in the root directory, after creating `.env` from `.env.example`.
 - Build and tests: `.\mvnw.cmd verify` in `backend/`.
 - Run: `.\mvnw.cmd spring-boot:run` in `backend/`.
+
+**Frontend commands** (checked on Linux with Node 22, not yet on Windows), in `frontend/`:
+- Install: `npm ci`. Tests: `npm test`. Types and build: `npm run build`.
+- Run: `npm run dev`, then open `http://127.0.0.1:5173` (the backend must be running).
 
 ## 2. MVP scope
 
@@ -70,8 +74,10 @@ unit-test-studio/
     ├── package.json
     └── src/
         ├── api/              # Axios client and DTO types
-        ├── components/       # CodeSplitView, EdgeCasesList, GithubImportBar, HistorySidebar
+        ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, HistorySidebar, Button
+        ├── lib/              # file names and limits, sample files, theme, file drop
         ├── pages/StudioPage.tsx
+        ├── test/             # test setup and the stand-in for Monaco
         └── App.tsx
 ```
 
@@ -113,7 +119,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
 - A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
 - Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
-- **[TO DECIDE]** The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
+- The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
 - `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
@@ -151,6 +157,8 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Headers `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
 
 **Frontend**
+- Monaco and the fonts are bundled, never loaded from a CDN. Vite replaces the vulnerable DOMPurify copy inside Monaco (`vite.config.ts`).
+- In development Vite forwards `/api` to the backend, so the browser uses one address.
 - Do not use `dangerouslySetInnerHTML`. Show code in Monaco or as plain text.
 
 **Infrastructure**
@@ -162,3 +170,13 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Tests never call the real Gemini or GitHub.
 - Must be covered: history isolation between browsers, URL validation (SSRF), limits, and invalid Gemini responses.
 - A change is done when the tests and the build pass and this file matches the code.
+
+## 12. Interface design
+
+The owner's rules, agreed in December 2026. Colours and fonts are defined in `frontend/src/index.css`.
+
+- Clean, precise, developer-first minimalism in the spirit of Linear, Raycast and Vercel. It should feel like a native professional tool.
+- Dark theme by default, with a light one behind a switch. One accent colour (indigo `#5E6AD2`), only for the main button and active states.
+- Inter for the interface, JetBrains Mono with ligatures for code (13-14 px, line height 1.6).
+- The workspace fills the window: a 52 px top bar and two equal panels, stacked on a phone.
+- Never: marketing sections, gradients, glows, drop shadows, container corners over 10 px or button corners over 6 px.

@@ -2,11 +2,11 @@
 
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-**Status:** the backend is ready: it fetches a file from GitHub, generates tests with Gemini and keeps the run history. There is no interface yet.
+**Status:** the backend and the interface are ready and run locally. Next: running everything with one Docker Compose command.
 
 ## Requirements
 
-Java 21, Docker Desktop and Git. Maven is not needed, because the project includes the Maven Wrapper.
+Java 21, Node.js 22.22.2 or newer (24.15 or newer in version 24, or 26), Docker Desktop and Git. Maven is not needed, because the project includes the Maven Wrapper.
 
 ## Running it (PowerShell)
 
@@ -30,12 +30,25 @@ Java 21, Docker Desktop and Git. Maven is not needed, because the project includ
    .\mvnw.cmd spring-boot:run
    ```
 
-The backend runs at `http://127.0.0.1:8080`. Open in a browser:
+   The backend runs at `http://127.0.0.1:8080`. Leave this window open.
 
-- `http://127.0.0.1:8080/api/tests/history`: the history, `[]` at first.
-- `http://127.0.0.1:8080/api/tests/history/00000000-0000-0000-0000-000000000000`: a readable `404` error.
+4. In a second PowerShell window, start the interface:
+
+   ```powershell
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+Open `http://127.0.0.1:5173`. Use this address and not `localhost`: a browser treats them as two different sites, each with its own history.
+
+`npm test` runs the interface tests, and `npm run build` checks the types and builds the final files.
 
 To stop the database: `docker compose down` (the data is kept).
+
+## How the interface works
+
+The left panel holds the code, and the right one shows the generated tests and edge cases. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend: during development Vite forwards `/api` to port 8080, so the browser sees one address. The code editor (Monaco) and the fonts are served locally, not from a CDN.
 
 ## How the history works
 
@@ -87,4 +100,9 @@ $run.edgeCases | Format-Table category, title
 | `backend/pom.xml` | Backend libraries |
 | `backend/src/main/java` | Application code |
 | `backend/src/main/resources/db/migration` | Migrations that create the tables |
-| `backend/src/test/java` | Tests |
+| `backend/src/test/java` | Backend tests |
+| `frontend/package.json` | Interface libraries and commands |
+| `frontend/src/pages/StudioPage.tsx` | The page: its state and actions |
+| `frontend/src/components` | Parts of the page |
+| `frontend/src/api` | Calls to the backend |
+| `frontend/src/**/*.test.ts(x)` | Interface tests |
