@@ -7,7 +7,8 @@ public record NewTestRun(String browserIdHash, String sourceName, String sourceU
 		String sourceCode, String generatedTestCode, String modelUsed, Integer tokensUsed,
 		List<NewEdgeCase> edgeCases) {
 
-	public record NewEdgeCase(String title, EdgeCaseCategory category, String description) {
+	public record NewEdgeCase(String title, EdgeCaseCategory category, String description, String testName,
+			String failsIf) {
 	}
 
 }

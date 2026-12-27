@@ -15,6 +15,14 @@ Everything in this file has been agreed with the owner. Agree any change with th
 
 **Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history), step 5 (the interface) and step 6 (`Dockerfile`s, everything in Compose, the final README) are done. The recording for the portfolio is in `docs/demo.gif`.
 
+**Next steps**, agreed in December 2026, one pull request each:
+1. Explanations and comments for every test (done).
+2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database. A test that fails because of the pasted code stays red and is shown as a possible bug. A file that needs other classes of its project is marked as not run.
+3. One attempt by the model to repair a badly written test, for example one that does not compile. A test is never changed only to make it pass.
+4. Running the generated React and TypeScript tests.
+
+Tests run by themselves after generating: no new buttons and no accounts.
+
 **Verified commands** (Windows, Docker Desktop must be running):
 - The whole application: `docker compose up -d --build --wait` in the root directory, then open `http://127.0.0.1:3000` (`APP_PORT`).
 - Database: `docker compose up -d --wait postgres` in the root directory, after creating `.env` from `.env.example`.
@@ -31,13 +39,13 @@ Everything in this file has been agreed with the owner. Agree any change with th
 In scope:
 - Pasting code into Monaco Editor (side-by-side view) or fetching a single file from a public GitHub repository.
 - Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
-- Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema.
+- Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema. Every test has a comment in the code and one entry that says what it checks and when it fails.
 - Run history in PostgreSQL, separate for each browser, without logging in.
 - Error and timing reports to Sentry, for the owner only (section 13).
 - Copying the result and downloading a file (`*Test.java`, `*.test.ts`, and `*.test.tsx` for React components).
 
 Out of scope (do not implement):
-- Compiling and running the generated tests. The interface must say that the tests have not been run.
+- Compiling and running the generated tests, until step 2 of the next steps. Until then the interface must say that the tests have not been run.
 - Logging in and GitHub OAuth.
 - Creating pull requests automatically.
 - Public deployment, VPS, Caddy and SSL.
@@ -68,7 +76,7 @@ unit-test-studio/
 │   ├── Dockerfile
 │   ├── pom.xml
 │   └── src/main/
-│       ├── resources/db/migration/V1__init.sql
+│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql
 │       └── java/com/unittests/studio/
 │           ├── config/       # SecurityConfig, SchedulingConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
@@ -84,16 +92,16 @@ unit-test-studio/
     └── src/
         ├── api/              # Axios client and DTO types
         ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, HistorySidebar, Button
-        ├── lib/              # file names and limits, sample files, theme, file drop
+        ├── lib/              # file names and limits, finding a test in the code, sample files, theme, file drop
         ├── pages/StudioPage.tsx
         ├── test/             # test setup and the stand-in for Monaco
         └── App.tsx
 ```
 
-## 5. Database (`V1__init.sql`)
+## 5. Database
 
 - `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Index on `(browser_id_hash, created_at DESC)`.
-- `edge_cases`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT.
+- `edge_cases`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT, `test_name` VARCHAR NULL, `fails_if` TEXT NULL. One entry explains one generated test. The last two columns come from `V2__explain_tests.sql` and are empty in older runs.
 - `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
 
 Do not edit a migration that has already run. Add schema changes as `V2__...`, `V3__...`.

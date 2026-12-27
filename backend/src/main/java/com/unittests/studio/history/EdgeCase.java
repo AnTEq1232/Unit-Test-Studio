@@ -25,6 +25,11 @@ class EdgeCase {
 
 	private String description;
 
+	/** Null, like failsIf, for runs saved before tests were explained one by one. */
+	private String testName;
+
+	private String failsIf;
+
 	protected EdgeCase() {
 	}
 
@@ -32,6 +37,8 @@ class EdgeCase {
 		this.title = edge.title();
 		this.category = edge.category();
 		this.description = edge.description();
+		this.testName = edge.testName();
+		this.failsIf = edge.failsIf();
 	}
 
 	UUID getId() {
@@ -48,6 +55,14 @@ class EdgeCase {
 
 	String getDescription() {
 		return description;
+	}
+
+	String getTestName() {
+		return testName;
+	}
+
+	String getFailsIf() {
+		return failsIf;
 	}
 
 }

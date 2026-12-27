@@ -12,6 +12,7 @@ import "monaco-editor/languages/definitions/java/register";
 import "monaco-editor/languages/definitions/typescript/register";
 import { useRef } from "react";
 import type { Framework } from "../api/types";
+import type { LineRange } from "../lib/findTest";
 import type { Theme } from "../lib/theme";
 
 // Served with the application. By default the wrapper would load the editor from a public CDN.
@@ -68,11 +69,13 @@ interface Props {
   theme: Theme;
   readOnly?: boolean;
   placeholder?: string;
+  /** Marked and scrolled into view when the editor opens. */
+  highlight?: LineRange | null;
   /** `replaced` is true when the whole previous text was replaced at once, for example by pasting over it. */
   onChange?: (value: string, replaced: boolean) => void;
 }
 
-export function CodeEditor({ label, value, framework, theme, readOnly = false, placeholder, onChange }: Props) {
+export function CodeEditor({ label, value, framework, theme, readOnly = false, placeholder, highlight, onChange }: Props) {
   const length = useRef(value.length);
   length.current = value.length;
 
@@ -83,6 +86,16 @@ export function CodeEditor({ label, value, framework, theme, readOnly = false, p
       theme={`studio-${theme}`}
       loading={null}
       options={{ ...OPTIONS, ariaLabel: label, readOnly, domReadOnly: readOnly, placeholder }}
+      onMount={(editor) => {
+        if (!highlight) return;
+        editor.revealLineNearTop(highlight.first);
+        editor.createDecorationsCollection([
+          {
+            range: new monaco.Range(highlight.first, 1, highlight.last, 1),
+            options: { isWholeLine: true, className: "highlighted-test" },
+          },
+        ]);
+      }}
       onChange={(next = "", event) => {
         const replaced = event.changes.some((change) => change.rangeLength > 0 && change.rangeLength >= length.current);
         onChange?.(next, replaced);

@@ -56,8 +56,10 @@ class TestGenerationApiTests {
 	private static final Cookie BROWSER = new Cookie("browser_id", "A".repeat(43));
 
 	private static final AiResultDto RESULT = new AiResultDto("class CartTest {}",
-			List.of(new AiResultDto.EdgeCase("Null item", EdgeCaseCategory.NULL_CHECK, "Adds null."),
-					new AiResultDto.EdgeCase("Full cart", EdgeCaseCategory.BOUNDARY, "Adds one item too many.")),
+			List.of(new AiResultDto.EdgeCase("Null item", EdgeCaseCategory.NULL_CHECK, "Adds null.", "rejectsNull",
+					"Fails if null is accepted."),
+					new AiResultDto.EdgeCase("Full cart", EdgeCaseCategory.BOUNDARY, "Adds one item too many.",
+							"rejectsTooMany", "Fails if the limit is not checked.")),
 			"test-model", 79);
 
 	@Autowired
@@ -94,6 +96,8 @@ class TestGenerationApiTests {
 			.andExpect(jsonPath("$.modelUsed").value("test-model"))
 			.andExpect(jsonPath("$.tokensUsed").value(79))
 			.andExpect(jsonPath("$.edgeCases[*].title", contains("Full cart", "Null item")))
+			.andExpect(jsonPath("$.edgeCases[0].testName").value("rejectsTooMany"))
+			.andExpect(jsonPath("$.edgeCases[0].failsIf").value("Fails if the limit is not checked."))
 			.andExpect(jsonPath("$.browserIdHash").doesNotExist())
 			.andReturn()
 			.getResponse()

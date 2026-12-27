@@ -69,6 +69,10 @@
 }
 
 @layer components {
+  .highlighted-test {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
   .icon {
     flex: none;
     fill: none;

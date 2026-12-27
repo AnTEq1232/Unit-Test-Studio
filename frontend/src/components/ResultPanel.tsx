@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { TestRun } from "../api/types";
 import { downloadText, testFileName } from "../lib/files";
+import { findTest, type LineRange } from "../lib/findTest";
 import type { Theme } from "../lib/theme";
 import { Button, SwapLabel } from "./Button";
 import { CodeEditor } from "./CodeEditor";
 import { EdgeCasesList } from "./EdgeCasesList";
 
-type Tab = "tests" | "edge-cases";
+type Tab = "tests" | "explanations";
 
 interface Props {
   run: TestRun | null;
@@ -34,6 +35,7 @@ export function ResultPanel({ run, busy, theme }: Props) {
 
 function Result({ run, theme }: { run: TestRun; theme: Theme }) {
   const [tab, setTab] = useState<Tab>("tests");
+  const [highlight, setHighlight] = useState<LineRange | null>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fileName = testFileName(run);
@@ -51,10 +53,22 @@ function Result({ run, theme }: { run: TestRun; theme: Theme }) {
     timer.current = setTimeout(() => setCopy("idle"), 1600);
   }
 
+  function openTab(next: Tab) {
+    setTab(next);
+    setHighlight(null);
+  }
+
+  function showTest(lines: LineRange) {
+    setTab("tests");
+    setHighlight(lines);
+    // The clicked explanation disappears, so the focus moves to the tab that replaced it
+    document.getElementById("tab-tests")?.focus();
+  }
+
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const next: Tab = tab === "tests" ? "edge-cases" : "tests";
-    setTab(next);
+    const next: Tab = tab === "tests" ? "explanations" : "tests";
+    openTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
 
@@ -65,7 +79,7 @@ function Result({ run, theme }: { run: TestRun; theme: Theme }) {
     "aria-selected": tab === id,
     "aria-controls": "result-view",
     tabIndex: tab === id ? 0 : -1,
-    onClick: () => setTab(id),
+    onClick: () => openTab(id),
     className: `${id === "tests" ? "min-w-0" : "shrink-0"} border-b-2 font-medium whitespace-nowrap -outline-offset-2 ${tab === id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`,
   });
 
@@ -76,8 +90,8 @@ function Result({ run, theme }: { run: TestRun; theme: Theme }) {
           <button {...tabProps("tests")}>
             <span className="block truncate font-mono text-[12.5px]">{fileName}</span>
           </button>
-          <button {...tabProps("edge-cases")}>
-            Edge cases <span className="ml-0.5 text-muted tabular-nums">{run.edgeCases.length}</span>
+          <button {...tabProps("explanations")}>
+            What is tested <span className="ml-0.5 text-muted tabular-nums">{run.edgeCases.length}</span>
           </button>
         </div>
         <Button className="self-center max-lg:mb-1.5 max-lg:-ml-2.5" onClick={copyCode}>
@@ -92,9 +106,13 @@ function Result({ run, theme }: { run: TestRun; theme: Theme }) {
       </div>
       <div id="result-view" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-auto">
         {tab === "tests" ? (
-          <CodeEditor label="Generated tests" value={run.generatedTestCode} framework={run.framework} theme={theme} readOnly />
+          <CodeEditor label="Generated tests" value={run.generatedTestCode} framework={run.framework} theme={theme} highlight={highlight} readOnly />
         ) : (
-          <EdgeCasesList edgeCases={run.edgeCases} />
+          <EdgeCasesList
+            edgeCases={run.edgeCases}
+            linesOf={(testName) => findTest(run.generatedTestCode, testName, run.framework)}
+            onShowTest={showTest}
+          />
         )}
       </div>
       <p className="flex min-h-[54px] shrink-0 items-center border-t border-line px-4 py-2 text-xs text-muted">

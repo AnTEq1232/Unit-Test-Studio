@@ -39,7 +39,8 @@ class GeminiTestGeneratorServiceTests {
 
 	private static final String VALID_ANSWER = """
 			{"testCode": "class CartTest {}", "edgeCases": [
-			  {"title": "Null item", "category": "NULL_CHECK", "description": "Adds null."}]}""";
+			  {"title": "Null item", "category": "NULL_CHECK", "description": "Adds null.",
+			   "testName": "rejectsNull", "failsIf": "Fails if null is accepted."}]}""";
 
 	private final JsonMapper json = JsonMapper.builder().build();
 
@@ -68,7 +69,8 @@ class GeminiTestGeneratorServiceTests {
 
 		assertThat(result.testCode()).isEqualTo("class CartTest {}");
 		assertThat(result.edgeCases())
-			.containsExactly(new AiResultDto.EdgeCase("Null item", EdgeCaseCategory.NULL_CHECK, "Adds null."));
+			.containsExactly(new AiResultDto.EdgeCase("Null item", EdgeCaseCategory.NULL_CHECK, "Adds null.",
+					"rejectsNull", "Fails if null is accepted."));
 		assertThat(result.modelUsed()).isEqualTo("answering-model");
 		assertThat(result.tokensUsed()).isEqualTo(79);
 	}
@@ -121,11 +123,13 @@ class GeminiTestGeneratorServiceTests {
 	@ValueSource(strings = { "", "not json", "null", "[]", "{}", "{\"testCode\": \"class CartTest {}\"}",
 			"{\"testCode\": \"class CartTest {}\", \"edgeCases\": []}",
 			"{\"testCode\": \"class CartTest {}\", \"edgeCases\": [null]}",
-			"{\"testCode\": \" \", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\"}]}",
-			"{\"testCode\": \"a\\u0000\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\"}]}",
-			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"\", \"category\": \"BOUNDARY\", \"description\": \"b\"}]}",
-			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"OTHER\", \"description\": \"b\"}]}",
-			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\"}]}",
+			"{\"testCode\": \" \", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\", \"testName\": \"c\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\\u0000\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\", \"testName\": \"c\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"\", \"category\": \"BOUNDARY\", \"description\": \"b\", \"testName\": \"c\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"OTHER\", \"description\": \"b\", \"testName\": \"c\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"testName\": \"c\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\", \"failsIf\": \"d\"}]}",
+			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\", \"category\": \"BOUNDARY\", \"description\": \"b\", \"testName\": \"c\"}]}",
 			"{\"testCode\": \"a\", \"edgeCases\": [{\"title\": \"a\"" })
 	void answerThatDoesNotMatchTheSchemaIsAnError(String answer) {
 		geminiAnswers(200, interaction("completed", answer));

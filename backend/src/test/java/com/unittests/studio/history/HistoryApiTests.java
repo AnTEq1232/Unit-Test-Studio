@@ -124,6 +124,19 @@ class HistoryApiTests {
 			.andExpect(jsonPath("$.browserIdHash").doesNotExist());
 	}
 
+	/** Runs saved before tests were explained one by one have no test names. */
+	@Test
+	void showsOlderRunWithoutTestNames() throws Exception {
+		UUID id = insertRun(BROWSER_A, "Secret.java", Instant.now());
+		insertEdgeCase(id, "Null input", "NULL_CHECK");
+
+		mvc.perform(get(HISTORY + "/" + id).cookie(browser(BROWSER_A)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.edgeCases[0].description").value("Description"))
+			.andExpect(jsonPath("$.edgeCases[0].testName").isEmpty())
+			.andExpect(jsonPath("$.edgeCases[0].failsIf").isEmpty());
+	}
+
 	@Test
 	void foreignRunLooksExactlyLikeMissingRun() throws Exception {
 		UUID foreign = insertRun(BROWSER_B, "Foreign.java", Instant.now());
