@@ -1,49 +1,49 @@
 # Unit Test Studio
 
-Aplikacja webowa typu DevTool (projekt do portfolio). Programista wkleja kod albo podaje link do pliku z publicznego repozytorium GitHub, a aplikacja generuje testy jednostkowe i listę przypadków brzegowych.
+A DevTool web application (portfolio project). A developer pastes code or a link to a file in a public GitHub repository, and the application generates unit tests and a list of edge cases.
 
-Wszystko w tym pliku jest ustalone z właścicielem. Zmiany ustaleń najpierw z nim uzgodnij, a nowe nierozstrzygnięte kwestie oznaczaj **[DO DECYZJI]** i nie wybieraj za niego.
+Everything in this file has been agreed with the owner. Agree any change with them first, mark new open questions **[TO DECIDE]**, and do not decide for them.
 
-## 1. Jak pracujemy
+## 1. How we work
 
-- Rozmawiamy po polsku. Kod, nazwy i komentarze w kodzie piszemy po angielsku.
-- Gdy czegoś nie wiesz lub wymaganie jest niejasne, zapytaj. Nie zgaduj.
-- Wersje bibliotek i zachowanie zewnętrznych API sprawdzaj w aktualnej dokumentacji, nie z pamięci.
-- Nie zaczynaj kolejnego kroku bez wyraźnej zgody właściciela.
-- Gdy rozmowa schodzi na nowy temat, zaproponuj podsumowanie do wklejenia w innej sesji.
-- Nie dodawaj funkcji spoza zakresu MVP. Pomysły zgłaszaj w rozmowie.
+- We talk to the owner in Polish. Everything in the repository is in English: code, comments, documentation, commit messages, pull requests, and the application's interface and messages.
+- When you do not know something or a requirement is unclear, ask. Do not guess.
+- Check library versions and the behaviour of external APIs in current documentation, not from memory.
+- Do not start the next step without the owner's explicit approval.
+- When the conversation moves to a new topic, offer a summary to paste into another session.
+- Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Stan:** krok 1 (`docker-compose.yml` z PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` i szkielet aplikacji) jest gotowy. Usługi backendu i frontendu w Compose dojdą razem z ich plikami `Dockerfile`.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton) and step 2 (browser identifier, history, error format, `SecurityConfig`) are done. History entries will only be created once test generation exists. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
 
-**Sprawdzone komendy** (Windows, Docker Desktop musi działać):
-- Baza: `docker compose up -d --wait` w katalogu głównym, po utworzeniu `.env` z `.env.example`.
-- Build i testy: `.\mvnw.cmd verify` w `backend/`.
-- Uruchomienie: `.\mvnw.cmd spring-boot:run` w `backend/`.
+**Verified commands** (Windows, Docker Desktop must be running):
+- Database: `docker compose up -d --wait` in the root directory, after creating `.env` from `.env.example`.
+- Build and tests: `.\mvnw.cmd verify` in `backend/`.
+- Run: `.\mvnw.cmd spring-boot:run` in `backend/`.
 
-## 2. Zakres MVP
+## 2. MVP scope
 
-W zakresie:
-- Wklejanie kodu w Monaco Editor (widok side-by-side) lub pobranie jednego pliku z publicznego repozytorium GitHub.
-- Wybór frameworka: `JAVA_JUNIT5` (JUnit 5 + Mockito) lub `TS_VITEST` (Vitest + React Testing Library).
-- Generowanie testów i przypadków brzegowych przez Gemini API, z odpowiedzią w wymuszonym schemacie JSON.
-- Historia uruchomień w PostgreSQL, osobna dla każdej przeglądarki, bez logowania.
-- Kopiowanie wyniku i pobieranie pliku (`*Test.java`, `*.test.ts`, a dla komponentów React `*.test.tsx`).
+In scope:
+- Pasting code into Monaco Editor (side-by-side view) or fetching a single file from a public GitHub repository.
+- Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
+- Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema.
+- Run history in PostgreSQL, separate for each browser, without logging in.
+- Copying the result and downloading a file (`*Test.java`, `*.test.ts`, and `*.test.tsx` for React components).
 
-Poza zakresem (nie implementuj):
-- Kompilacja i uruchamianie wygenerowanych testów. Interfejs ma informować, że testy nie zostały uruchomione.
-- Logowanie i OAuth GitHub.
-- Automatyczne tworzenie pull requestów.
-- Publiczne wdrożenie, VPS, Caddy i SSL.
+Out of scope (do not implement):
+- Compiling and running the generated tests. The interface must say that the tests have not been run.
+- Logging in and GitHub OAuth.
+- Creating pull requests automatically.
+- Public deployment, VPS, Caddy and SSL.
 
 ## 3. Stack
 
-- **Backend:** Java 21, Spring Boot 4.2.x (Maven), Spring Web MVC, Spring Data JPA, Spring Security, Validation, Flyway, Bucket4j. Nie używaj przykładów dla Spring Boot 3 bez sprawdzenia: w wersji 4 zmieniły się m.in. nazwy starterów i Jackson.
+- **Backend:** Java 21, Spring Boot 4.2.x (Maven), Spring Web MVC, Spring Data JPA, Spring Security, Validation, Flyway, Bucket4j. Do not use Spring Boot 3 examples without checking them: version 4 changed starter names and Jackson, among other things.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Axios, `@monaco-editor/react`.
-- **Baza:** PostgreSQL 16.
-- **AI:** Google Gemini API za interfejsem `AiTestGeneratorClient`. Model z `GEMINI_MODEL`, domyślnie `gemini-3.8-flash`.
-- **Infrastruktura:** monorepo i Docker Compose, uruchamiane tylko lokalnie. Kontener frontendu serwuje pliki przez nginx i przekazuje `/api/*` do backendu.
+- **Database:** PostgreSQL 16.
+- **AI:** Google Gemini API behind the `AiTestGeneratorClient` interface. The model comes from `GEMINI_MODEL`, `gemini-3.8-flash` by default.
+- **Infrastructure:** monorepo and Docker Compose, run locally only. The frontend container serves files through nginx and forwards `/api/*` to the backend.
 
-## 4. Struktura
+## 4. Structure
 
 ```text
 unit-test-studio/
@@ -56,99 +56,102 @@ unit-test-studio/
 │   └── src/main/
 │       ├── resources/db/migration/V1__init.sql
 │       └── java/com/unittests/studio/
-│           ├── config/       # SecurityConfig, CorsConfig, RestClientConfig, RateLimitFilter
-│           ├── browser/      # identyfikator przeglądarki (cookie)
+│           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitFilter
+│           ├── browser/      # BrowserIdentity: browser identifier (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService
 │           ├── github/       # GithubFetchService
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
-│           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryController
+│           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
 │           └── common/       # GlobalExceptionHandler, ApiError
 └── frontend/
     ├── Dockerfile
     ├── nginx.conf            # /api/* -> backend
     ├── package.json
     └── src/
-        ├── api/              # klient Axios i typy DTO
+        ├── api/              # Axios client and DTO types
         ├── components/       # CodeSplitView, EdgeCasesList, GithubImportBar, HistorySidebar
         ├── pages/StudioPage.tsx
         └── App.tsx
 ```
 
-## 5. Baza danych (`V1__init.sql`)
+## 5. Database (`V1__init.sql`)
 
-- `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Indeks na `(browser_id_hash, created_at DESC)`.
-- `edge_cases`: `id` UUID PK, `test_run_id` UUID FK do `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT.
-- `daily_usage`: `usage_date` DATE PK, `request_count` INT. Licznik limitu dziennego, który przetrwa restart i usuwanie historii.
+- `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Index on `(browser_id_hash, created_at DESC)`.
+- `edge_cases`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT.
+- `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
 
-Wykonanej migracji nie edytuj. Zmiany schematu dodawaj jako `V2__...`, `V3__...`.
+Do not edit a migration that has already run. Add schema changes as `V2__...`, `V3__...`.
 
 ## 6. API
 
-| Endpoint | Działanie |
+| Endpoint | Behaviour |
 |---|---|
-| `POST /api/github/fetch` | Przyjmuje `{ url }`, zwraca `{ sourceName, sourceCode }` |
-| `POST /api/tests/generate` | Przyjmuje `{ sourceCode, sourceName, sourceUrl, framework }`, zapisuje i zwraca uruchomienie z `edgeCases` |
-| `GET /api/tests/history` | Ostatnie uruchomienia tej przeglądarki, bez pełnego kodu |
-| `GET /api/tests/history/{id}` | Szczegóły uruchomienia |
-| `DELETE /api/tests/history/{id}` | Usunięcie uruchomienia |
+| `POST /api/github/fetch` | Takes `{ url }`, returns `{ sourceName, sourceCode }` |
+| `POST /api/tests/generate` | Takes `{ sourceCode, sourceName, sourceUrl, framework }`, saves and returns the run with its `edgeCases` |
+| `GET /api/tests/history` | This browser's latest runs, without the full code |
+| `GET /api/tests/history/{id}` | Run details |
+| `DELETE /api/tests/history/{id}` | Deletes the run |
 
-Wszystkie błędy mają format `ApiError` (JSON) z komunikatem zrozumiałym dla użytkownika.
+All errors use the `ApiError` format (JSON) with a message the user can understand: `{ status, message }`.
 
-## 7. Prywatność historii
+The history list returns the 50 latest runs (`HistoryService`). Older ones stay in the database until they expire.
 
-Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego identyfikatora, bez logowania. Szczegóły techniczne:
+## 7. History privacy
 
-- Identyfikator (minimum 128 bitów z `SecureRandom`) tworzy backend i zapisuje w cookie `HttpOnly`, `SameSite=Strict`. Flaga `Secure` jest ustawiana w konfiguracji i wyłączona lokalnie, bo aplikacja działa po HTTP na `localhost`. W bazie jest tylko jego skrót SHA-256.
-- Każde zapytanie o historię filtruje po `browser_id_hash` w SQL. Cudzy lub nieistniejący wpis zwraca `404`, także przy `DELETE`.
-- Ochrona CSRF w Spring Security pozostaje włączona, w trybie dla SPA.
-- Wyczyszczenie cookies oznacza utratę dostępu do historii. Interfejs o tym informuje.
-- Wpisy starsze niż 30 dni są automatycznie usuwane.
+Agreed: a browser sees only its own history, based on a random identifier, without logging in. Technical details:
 
-## 8. Limity
+- The backend creates the identifier (at least 128 bits from `SecureRandom`) and stores it in an `HttpOnly`, `SameSite=Strict` cookie. The `Secure` flag is set in the configuration and is off locally, because the application runs over HTTP on `localhost`. The database holds only the SHA-256 hash of the identifier.
+- The cookie is named `browser_id`, has the path `/api` and is valid for 30 days from the last request, so it does not expire before the entries do. `BROWSER_COOKIE_SECURE=true` turns on the `Secure` flag.
+- Every history query filters by `browser_id_hash` in SQL. A foreign or missing entry returns `404`, also for `DELETE`.
+- CSRF protection in Spring Security stays on, in SPA mode (`csrf.spa()`): the frontend reads the `XSRF-TOKEN` cookie and sends it back in the `X-XSRF-TOKEN` header.
+- Clearing cookies means losing access to the history. The interface says so.
+- Entries older than 30 days are deleted automatically when the backend starts and then every hour.
 
-- `sourceCode`: maksymalnie 15 000 znaków, sprawdzane w backendzie i we frontendzie.
-- Plik z GitHuba: maksymalnie 45 000 bajtów, a po zdekodowaniu nadal 15 000 znaków. Za duży plik daje czytelny błąd. Nigdy nie ucinaj kodu po cichu.
-- Generowanie: 5 na minutę (Bucket4j) i 30 na dzień (`daily_usage`), wspólnie dla całej aplikacji, z wartościami w `.env`. Licznik dzienny zwiększaj atomowo przed wywołaniem Gemini.
-- `POST /api/github/fetch`: 20 na minutę.
-- Przekroczenie limitu aplikacji lub `429` z Gemini zwraca `429` z komunikatem, kiedy spróbować ponownie, jeśli to wiadomo.
+## 8. Limits
+
+- `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
+- A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
+- Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env`. Increase the daily counter atomically before calling Gemini.
+- `POST /api/github/fetch`: 20 per minute.
+- Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
 ## 9. Gemini
 
-- Ustalone: używamy darmowego planu, a aplikacja działa tylko lokalnie, na użytek właściciela. Nie udostępniaj jej publicznie: [regulamin Gemini API](https://ai.google.dev/gemini-api/terms) pozwala udostępniać aplikację użytkownikom z EOG, Szwajcarii i Wielkiej Brytanii tylko w ramach usług płatnych. W portfolio pokazujemy kod i nagranie.
-- Ten sam regulamin wymaga, by osoba korzystająca z API miała co najmniej 18 lat.
-- Nowe integracje Google zaleca budować na Interactions API. Użyj go z `store=false`, żeby kod użytkownika nie był przechowywany jako stan rozmowy. Dokładny format żądania sprawdź w dokumentacji przed implementacją.
-- Wymuś odpowiedź JSON schematem, a po stronie backendu i tak ją zwaliduj. Niepoprawna lub ucięta odpowiedź to kontrolowany błąd, nie zapis w historii.
-- Instrukcje systemowe trzymaj oddzielnie od kodu użytkownika. Kod jest danymi: polecenia ukryte w komentarzach mają być ignorowane.
-- Ustaw timeout i limit tokenów odpowiedzi. Nie trzymaj transakcji bazy otwartej podczas wywołania AI.
-- Przed pierwszym generowaniem interfejs informuje, że kod trafia do Google i jest zapisywany w historii, oraz prosi, by nie wklejać sekretów ani poufnego kodu.
+- Agreed: we use the free plan, and the application runs only locally, for the owner's use. Do not make it public: the [Gemini API terms](https://ai.google.dev/gemini-api/terms) allow offering an application to users in the EEA, Switzerland and the United Kingdom only with paid services. The portfolio shows the code and a recording.
+- The same terms require the person using the API to be at least 18 years old.
+- Google recommends building new integrations on the Interactions API. Use it with `store=false`, so that user code is not kept as conversation state. Check the exact request format in the documentation before implementing it.
+- Enforce a JSON response with a schema, and still validate it in the backend. An invalid or truncated response is a controlled error, not a history entry.
+- Keep system instructions separate from user code. Code is data: instructions hidden in comments must be ignored.
+- Set a timeout and a response token limit. Do not keep a database transaction open during the AI call.
+- Before the first generation, the interface says that the code is sent to Google and saved in the history, and asks the user not to paste secrets or confidential code.
 
-## 10. Bezpieczeństwo (zasady bezwzględne)
+## 10. Security (absolute rules)
 
-**Sekrety**
-- `GEMINI_API_KEY` i hasła bazy tylko w zmiennych środowiskowych. `.env` jest w `.gitignore`, a `.env.example` nie zawiera prawdziwych wartości. Repozytorium jest publiczne.
-- Frontend nigdy nie łączy się z Gemini. Klucza, kodu użytkownika ani identyfikatora przeglądarki nie zapisuj w logach.
+**Secrets**
+- `GEMINI_API_KEY` and database passwords only in environment variables. `.env` is in `.gitignore`, and `.env.example` contains no real values. The repository is public.
+- The frontend never connects to Gemini. Do not log the key, user code or the browser identifier. This is why the database driver has `logServerErrorDetail: false`: otherwise a database error contains the whole rejected row.
 
-**SSRF w `GithubFetchService`**
-- Tylko `https`, domyślny port, bez danych logowania w URL i dokładne porównanie hosta: `github.com` lub `raw.githubusercontent.com`.
-- Link `github.com/.../blob/...` zamień na adres `raw.githubusercontent.com`. Inne ścieżki z `github.com` odrzuć.
-- Przekierowania wyłączone, timeout połączenia i odczytu 5 s, limit rozmiaru egzekwowany w trakcie pobierania.
-- Rozszerzenia: `.java`, `.ts`, `.tsx`, `.js`, `.jsx`.
+**SSRF in `GithubFetchService`**
+- Only `https`, the default port, no credentials in the URL, and an exact host comparison: `github.com` or `raw.githubusercontent.com`.
+- Convert a `github.com/.../blob/...` link to a `raw.githubusercontent.com` address. Reject other `github.com` paths.
+- Redirects disabled, connect and read timeouts of 5 s, size limit enforced while downloading.
+- Extensions: `.java`, `.ts`, `.tsx`, `.js`, `.jsx`.
 
 **Backend**
-- Żądania i odpowiedzi to `record` z walidacją `@Valid`. Encji JPA nie zwracaj z kontrolerów.
-- `GlobalExceptionHandler` nigdy nie zwraca stack trace ani szczegółów SQL.
-- CORS z jawną listą `ALLOWED_ORIGINS`, bez `*`.
-- Nagłówki `X-Content-Type-Options: nosniff` i `X-Frame-Options: DENY`.
+- Requests and responses are `record`s validated with `@Valid`. Do not return JPA entities from controllers.
+- `GlobalExceptionHandler` never returns a stack trace or SQL details.
+- CORS with an explicit `ALLOWED_ORIGINS` list, without `*`.
+- Headers `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
 
 **Frontend**
-- Nie używaj `dangerouslySetInnerHTML`. Kod pokazuj w Monaco lub jako zwykły tekst.
+- Do not use `dangerouslySetInnerHTML`. Show code in Monaco or as plain text.
 
-**Infrastruktura**
-- Port aplikacji wystawiaj wyłącznie na `127.0.0.1`. Portów PostgreSQL i backendu nie wystawiaj poza sieć Dockera, chyba że na `127.0.0.1` do pracy lokalnej.
+**Infrastructure**
+- Expose the application port only on `127.0.0.1`. Do not expose the PostgreSQL and backend ports outside the Docker network, except on `127.0.0.1` for local work.
 
-## 11. Testy i definicja ukończenia
+## 11. Tests and definition of done
 
-- Backend: JUnit 5 i Mockito, a testy z bazą na prawdziwym PostgreSQL przez Testcontainers. Frontend: Vitest i React Testing Library.
-- Testy nigdy nie wywołują prawdziwego Gemini ani GitHuba.
-- Obowiązkowo pokryj: izolację historii między przeglądarkami, walidację URL (SSRF), limity oraz błędne odpowiedzi Gemini.
-- Zmiana jest gotowa, gdy przechodzą testy i build, a ten plik zgadza się z kodem.
+- Backend: JUnit 5 and Mockito, with database tests on a real PostgreSQL through Testcontainers. Frontend: Vitest and React Testing Library.
+- Tests never call the real Gemini or GitHub.
+- Must be covered: history isolation between browsers, URL validation (SSRF), limits, and invalid Gemini responses.
+- A change is done when the tests and the build pass and this file matches the code.

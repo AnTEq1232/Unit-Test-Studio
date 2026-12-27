@@ -38,6 +38,13 @@ class SchemaMigrationTests {
 		assertThatThrownBy(() -> insertRun("PYTHON_PYTEST")).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	/** PostgreSQL normally repeats the rejected row in the error, which would put user code in the logs. */
+	@Test
+	void databaseErrorDoesNotContainUserCode() {
+		assertThatThrownBy(() -> insertRun("PYTHON_PYTEST"))
+			.satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("class Calculator"));
+	}
+
 	private UUID insertRun(String framework) {
 		UUID id = UUID.randomUUID();
 		jdbc.update("""

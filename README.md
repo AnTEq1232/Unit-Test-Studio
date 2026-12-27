@@ -1,28 +1,28 @@
 # Unit Test Studio
 
-Aplikacja webowa, która generuje testy jednostkowe i listę przypadków brzegowych dla wklejonego kodu lub pliku z publicznego repozytorium GitHub. Projekt do portfolio, uruchamiany lokalnie.
+A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-**Stan:** gotowy jest fundament, czyli baza danych, migracja i szkielet backendu. Interfejsu i generowania testów jeszcze nie ma.
+**Status:** the database and the run history in the backend are ready. There is no interface or test generation yet, so the history is empty for now.
 
-## Wymagania
+## Requirements
 
-Java 21, Docker Desktop i Git. Maven nie jest potrzebny, bo projekt zawiera Maven Wrapper.
+Java 21, Docker Desktop and Git. Maven is not needed, because the project includes the Maven Wrapper.
 
-## Uruchomienie (PowerShell)
+## Running it (PowerShell)
 
-1. Skopiuj ustawienia i wpisz własne `POSTGRES_PASSWORD` w pliku `.env`:
+1. Copy the settings and set your own `POSTGRES_PASSWORD` in `.env`:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-2. Uruchom bazę:
+2. Start the database:
 
    ```powershell
    docker compose up -d --wait
    ```
 
-3. Uruchom testy i backend (testy wymagają działającego Dockera):
+3. Run the tests and the backend (the tests need Docker to be running):
 
    ```powershell
    cd backend
@@ -30,18 +30,25 @@ Java 21, Docker Desktop i Git. Maven nie jest potrzebny, bo projekt zawiera Mave
    .\mvnw.cmd spring-boot:run
    ```
 
-Backend działa pod adresem `http://127.0.0.1:8080`. Na razie każde żądanie kończy się kodem `401` lub stroną logowania Spring Security, bo nie ma jeszcze endpointów ani `SecurityConfig`.
+The backend runs at `http://127.0.0.1:8080`. Open in a browser:
 
-Zatrzymanie bazy: `docker compose down` (dane zostają).
+- `http://127.0.0.1:8080/api/tests/history`: an empty history, `[]`.
+- `http://127.0.0.1:8080/api/tests/history/00000000-0000-0000-0000-000000000000`: a readable `404` error.
 
-## Gdzie co jest
+To stop the database: `docker compose down` (the data is kept).
 
-| Ścieżka | Zawartość |
+## How the history works
+
+There are no logins. On the first request the backend stores a cookie with a random identifier in the browser, and keeps only its SHA-256 hash in the database. Every history query filters by that hash, so a browser sees and deletes only its own entries. Clearing cookies means losing access to the history, and entries older than 30 days are deleted automatically.
+
+## Where things are
+
+| Path | Contents |
 |---|---|
-| `CLAUDE.md` | Ustalenia projektu |
-| `docker-compose.yml` | Lokalna baza PostgreSQL |
-| `.env.example` | Wzór ustawień, bez prawdziwych wartości |
-| `backend/pom.xml` | Biblioteki backendu |
-| `backend/src/main/java` | Kod aplikacji |
-| `backend/src/main/resources/db/migration` | Migracje tworzące tabele |
-| `backend/src/test/java` | Testy |
+| `CLAUDE.md` | Project decisions |
+| `docker-compose.yml` | Local PostgreSQL database |
+| `.env.example` | Settings template, without real values |
+| `backend/pom.xml` | Backend libraries |
+| `backend/src/main/java` | Application code |
+| `backend/src/main/resources/db/migration` | Migrations that create the tables |
+| `backend/src/test/java` | Tests |
