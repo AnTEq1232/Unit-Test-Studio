@@ -13,16 +13,18 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - When the conversation moves to a new topic, offer a summary to paste into another session.
 - Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history) and step 5 (the interface) are done. Step 6 is next: `Dockerfile`s, the final README and a recording. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history), step 5 (the interface) and step 6 (`Dockerfile`s, everything in Compose, the final README) are done. The owner still has to make the recording for the portfolio.
 
 **Verified commands** (Windows, Docker Desktop must be running):
-- Database: `docker compose up -d --wait` in the root directory, after creating `.env` from `.env.example`.
+- Database: `docker compose up -d --wait postgres` in the root directory, after creating `.env` from `.env.example`.
 - Build and tests: `.\mvnw.cmd verify` in `backend/`.
 - Run: `.\mvnw.cmd spring-boot:run` in `backend/`.
 
-**Frontend commands** (checked on Linux with Node 22, not yet on Windows), in `frontend/`:
-- Install: `npm ci`. Tests: `npm test`. Types and build: `npm run build`.
-- Run: `npm run dev`, then open `http://127.0.0.1:5173` (the backend must be running).
+- Interface: `npm ci` and `npm run dev` in `frontend/`, then open `http://127.0.0.1:5173` (the backend must be running).
+
+**Checked on Linux, not yet on Windows:**
+- The whole application: `docker compose up -d --build --wait` in the root directory, then open `http://127.0.0.1:3000` (`APP_PORT`).
+- Interface tests: `npm test`. Types and build: `npm run build`. Both in `frontend/`.
 
 ## 2. MVP scope
 
@@ -61,7 +63,7 @@ unit-test-studio/
 │   └── src/main/
 │       ├── resources/db/migration/V1__init.sql
 │       └── java/com/unittests/studio/
-│           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
+│           ├── config/       # SecurityConfig, SchedulingConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService, DailyUsageLimit
 │           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
@@ -153,7 +155,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 **Backend**
 - Requests and responses are `record`s validated with `@Valid`. Do not return JPA entities from controllers.
 - `GlobalExceptionHandler` never returns a stack trace or SQL details.
-- CORS with an explicit `ALLOWED_ORIGINS` list, without `*`.
+- No CORS headers: the page and `/api` share one address (nginx, or Vite in development), so other sites cannot read the answers. If CORS is ever needed, use an explicit list of origins, without `*`.
 - Headers `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
 
 **Frontend**
@@ -162,7 +164,9 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Do not use `dangerouslySetInnerHTML`. Show code in Monaco or as plain text.
 
 **Infrastructure**
-- Expose the application port only on `127.0.0.1`. Do not expose the PostgreSQL and backend ports outside the Docker network, except on `127.0.0.1` for local work.
+- Expose the application port only on `127.0.0.1`. Do not expose the PostgreSQL and backend ports outside the Docker network, except on `127.0.0.1` for local work. In Compose the backend publishes no port.
+- The backend and nginx run without root in their containers.
+- nginx adds a Content Security Policy, so the page can load nothing from other sites and send nothing to them.
 
 ## 11. Tests and definition of done
 
