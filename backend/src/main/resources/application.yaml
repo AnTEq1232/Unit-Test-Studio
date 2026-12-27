@@ -10,6 +10,10 @@ spring:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:unit_test_studio}
     username: ${POSTGRES_USER:studio}
     password: ${POSTGRES_PASSWORD:}
+    hikari:
+      data-source-properties:
+        # Database errors must not repeat the rejected row, because it contains user code
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -18,3 +22,8 @@ spring:
 server:
   # Local access only by default
   address: ${SERVER_ADDRESS:127.0.0.1}
+
+studio:
+  browser-cookie:
+    # The application runs over plain HTTP on localhost. Set to true when served over HTTPS.
+    secure: ${BROWSER_COOKIE_SECURE:false}

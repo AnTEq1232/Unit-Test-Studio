@@ -13,7 +13,7 @@ Wszystko w tym pliku jest ustalone z właścicielem. Zmiany ustaleń najpierw z 
 - Gdy rozmowa schodzi na nowy temat, zaproponuj podsumowanie do wklejenia w innej sesji.
 - Nie dodawaj funkcji spoza zakresu MVP. Pomysły zgłaszaj w rozmowie.
 
-**Stan:** krok 1 (`docker-compose.yml` z PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` i szkielet aplikacji) jest gotowy. Usługi backendu i frontendu w Compose dojdą razem z ich plikami `Dockerfile`.
+**Stan:** gotowe są krok 1 (`docker-compose.yml` z PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` i szkielet aplikacji) i krok 2 (identyfikator przeglądarki, historia, format błędów, `SecurityConfig`). Wpisy w historii zacznie tworzyć dopiero generowanie testów. Usługi backendu i frontendu w Compose dojdą razem z ich plikami `Dockerfile`.
 
 **Sprawdzone komendy** (Windows, Docker Desktop musi działać):
 - Baza: `docker compose up -d --wait` w katalogu głównym, po utworzeniu `.env` z `.env.example`.
@@ -56,12 +56,12 @@ unit-test-studio/
 │   └── src/main/
 │       ├── resources/db/migration/V1__init.sql
 │       └── java/com/unittests/studio/
-│           ├── config/       # SecurityConfig, CorsConfig, RestClientConfig, RateLimitFilter
-│           ├── browser/      # identyfikator przeglądarki (cookie)
+│           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitFilter
+│           ├── browser/      # BrowserIdentity: identyfikator przeglądarki (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService
 │           ├── github/       # GithubFetchService
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
-│           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryController
+│           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
 │           └── common/       # GlobalExceptionHandler, ApiError
 └── frontend/
     ├── Dockerfile
@@ -92,17 +92,21 @@ Wykonanej migracji nie edytuj. Zmiany schematu dodawaj jako `V2__...`, `V3__...`
 | `GET /api/tests/history/{id}` | Szczegóły uruchomienia |
 | `DELETE /api/tests/history/{id}` | Usunięcie uruchomienia |
 
-Wszystkie błędy mają format `ApiError` (JSON) z komunikatem zrozumiałym dla użytkownika.
+Wszystkie błędy mają format `ApiError` (JSON) z komunikatem zrozumiałym dla użytkownika: `{ status, message }`.
+
+- **[DO DECYZJI]** Lista historii zwraca najwyżej 50 najnowszych wpisów (`HistoryService`). Liczba jest tymczasowa.
+- **[DO DECYZJI]** Komunikaty błędów są na razie po polsku. Język interfejsu nie jest ustalony.
 
 ## 7. Prywatność historii
 
 Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego identyfikatora, bez logowania. Szczegóły techniczne:
 
 - Identyfikator (minimum 128 bitów z `SecureRandom`) tworzy backend i zapisuje w cookie `HttpOnly`, `SameSite=Strict`. Flaga `Secure` jest ustawiana w konfiguracji i wyłączona lokalnie, bo aplikacja działa po HTTP na `localhost`. W bazie jest tylko jego skrót SHA-256.
+- Cookie nazywa się `browser_id`, ma ścieżkę `/api` i jest ważne 30 dni od ostatniego zapytania, więc nie wygasa przed wpisami. Flagę `Secure` włącza `BROWSER_COOKIE_SECURE=true`.
 - Każde zapytanie o historię filtruje po `browser_id_hash` w SQL. Cudzy lub nieistniejący wpis zwraca `404`, także przy `DELETE`.
-- Ochrona CSRF w Spring Security pozostaje włączona, w trybie dla SPA.
+- Ochrona CSRF w Spring Security pozostaje włączona, w trybie dla SPA (`csrf.spa()`): frontend odczytuje cookie `XSRF-TOKEN` i odsyła je w nagłówku `X-XSRF-TOKEN`.
 - Wyczyszczenie cookies oznacza utratę dostępu do historii. Interfejs o tym informuje.
-- Wpisy starsze niż 30 dni są automatycznie usuwane.
+- Wpisy starsze niż 30 dni są automatycznie usuwane przy starcie backendu i potem co godzinę.
 
 ## 8. Limity
 
@@ -126,7 +130,7 @@ Ustalone: przeglądarka widzi tylko swoją historię, na podstawie losowego iden
 
 **Sekrety**
 - `GEMINI_API_KEY` i hasła bazy tylko w zmiennych środowiskowych. `.env` jest w `.gitignore`, a `.env.example` nie zawiera prawdziwych wartości. Repozytorium jest publiczne.
-- Frontend nigdy nie łączy się z Gemini. Klucza, kodu użytkownika ani identyfikatora przeglądarki nie zapisuj w logach.
+- Frontend nigdy nie łączy się z Gemini. Klucza, kodu użytkownika ani identyfikatora przeglądarki nie zapisuj w logach. Dlatego sterownik bazy ma `logServerErrorDetail: false`: inaczej błąd bazy zawiera cały odrzucony wiersz.
 
 **SSRF w `GithubFetchService`**
 - Tylko `https`, domyślny port, bez danych logowania w URL i dokładne porównanie hosta: `github.com` lub `raw.githubusercontent.com`.
