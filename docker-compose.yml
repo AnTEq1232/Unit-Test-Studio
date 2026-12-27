@@ -18,5 +18,44 @@ services:
       timeout: 3s
       retries: 10
 
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-unit_test_studio}
+      POSTGRES_USER: ${POSTGRES_USER:-studio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GENERATION_LIMIT_PER_MINUTE: ${GENERATION_LIMIT_PER_MINUTE:-5}
+      GENERATION_LIMIT_PER_DAY: ${GENERATION_LIMIT_PER_DAY:-30}
+      # Reachable only inside the Docker network, because no port is published
+      SERVER_ADDRESS: 0.0.0.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/tests/history"]
+      # Checked often while starting, then twice a minute
+      start_period: 120s
+      start_interval: 2s
+      interval: 30s
+      timeout: 5s
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Local access only, never bind to 0.0.0.0
+      - "127.0.0.1:${APP_PORT:-3000}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
+      timeout: 3s
+
 volumes:
   postgres_data:
