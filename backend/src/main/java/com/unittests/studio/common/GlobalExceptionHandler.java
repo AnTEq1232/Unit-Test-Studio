@@ -9,6 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.firewall.RequestRejectedException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -23,6 +25,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(NotFoundException.class)
 	ResponseEntity<Object> handleNotFound(NotFoundException ex) {
 		return error(HttpStatus.NOT_FOUND, new HttpHeaders(), ex.getMessage());
+	}
+
+	@ExceptionHandler(ApiException.class)
+	ResponseEntity<Object> handleExpectedFailure(ApiException ex) {
+		return error(ex.getStatus(), new HttpHeaders(), ex.getMessage());
 	}
 
 	/** Without logins, the only reason for a denied request is a missing or invalid CSRF token. */
@@ -41,6 +48,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	ResponseEntity<Object> handleUnexpected(Exception ex) {
 		log.error("Unexpected error", ex);
 		return error(HttpStatus.INTERNAL_SERVER_ERROR, new HttpHeaders(), messageFor(500));
+	}
+
+	/** Shows the message written next to the validation rule, such as @NotBlank(message = "..."). */
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		String message = ex.getFieldErrors()
+			.stream()
+			.map(FieldError::getDefaultMessage)
+			.findFirst()
+			.orElseGet(() -> messageFor(status.value()));
+		return error(status, headers, message);
 	}
 
 	/** All errors detected by Spring MVC itself end up here. */
