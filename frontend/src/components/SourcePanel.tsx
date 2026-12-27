@@ -18,6 +18,7 @@ interface Props {
   dragging: boolean;
   onCodeChange: (code: string, replaced: boolean) => void;
   onFrameworkChange: (framework: Framework) => void;
+  onFetchingChange: (fetching: boolean) => void;
   onFetched: (file: GithubFile, url: string) => void;
   onGenerate: () => void;
 }
@@ -30,7 +31,7 @@ export function SourcePanel(props: Props) {
         <h2 className={`mr-auto truncate ${name ? "font-mono text-[12.5px] font-medium tracking-normal" : ""}`}>
           {name || "Your code"}
         </h2>
-        <GithubImportBar disabled={busy} onFetched={props.onFetched} />
+        <GithubImportBar disabled={busy} onLoadingChange={props.onFetchingChange} onFetched={props.onFetched} />
         <label className="relative shrink-0">
           <span className="sr-only">Test framework</span>
           <select
