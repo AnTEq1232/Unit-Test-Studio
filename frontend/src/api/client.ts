@@ -1,0 +1,56 @@
+import axios from "axios";
+import type { GenerationRequest, GithubFile, TestRun, TestRunSummary } from "./types";
+
+/** The backend waits up to 5 minutes for Gemini, so the browser waits a little longer. */
+const GENERATION_TIMEOUT = 330_000;
+
+/** Axios reads the XSRF-TOKEN cookie and repeats it in the X-XSRF-TOKEN header by itself. */
+export const http = axios.create({ baseURL: "/api", timeout: 20_000 });
+
+export async function listRuns(): Promise<TestRunSummary[]> {
+  return (await http.get<TestRunSummary[]>("/tests/history")).data;
+}
+
+export async function getRun(id: string): Promise<TestRun> {
+  return (await http.get<TestRun>(`/tests/history/${id}`)).data;
+}
+
+export async function deleteRun(id: string): Promise<void> {
+  await ensureCsrfToken();
+  await http.delete(`/tests/history/${id}`);
+}
+
+export async function fetchGithubFile(url: string): Promise<GithubFile> {
+  await ensureCsrfToken();
+  return (await http.post<GithubFile>("/github/fetch", { url })).data;
+}
+
+export async function generateTests(request: GenerationRequest): Promise<TestRun> {
+  await ensureCsrfToken();
+  return (await http.post<TestRun>("/tests/generate", request, { timeout: GENERATION_TIMEOUT })).data;
+}
+
+/** Any answer from the backend sets the cookie. It is missing when the page opened before the backend started. */
+async function ensureCsrfToken(): Promise<void> {
+  if (!/(^|; )XSRF-TOKEN=/.test(document.cookie)) {
+    await listRuns();
+  }
+}
+
+/** The backend writes its messages for the user, so they are shown as they are. */
+export function errorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const message: unknown = error.response?.data?.message;
+    if (typeof message === "string" && message) {
+      return message;
+    }
+    if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
+      return "The backend did not answer in time. Try again.";
+    }
+  }
+  return "Could not reach the backend. Check that it is running and try again.";
+}
+
+export function isNotFound(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
