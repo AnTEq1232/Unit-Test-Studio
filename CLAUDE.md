@@ -33,6 +33,7 @@ In scope:
 - Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
 - Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema.
 - Run history in PostgreSQL, separate for each browser, without logging in.
+- Error and timing reports to Sentry, for the owner only (section 13).
 - Copying the result and downloading a file (`*Test.java`, `*.test.ts`, and `*.test.tsx` for React components).
 
 Out of scope (do not implement):
@@ -47,6 +48,7 @@ Out of scope (do not implement):
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Axios, `@monaco-editor/react`.
 - **Database:** PostgreSQL 16.
 - **AI:** Google Gemini API behind the `AiTestGeneratorClient` interface. The model comes from `GEMINI_MODEL`, `gemini-3.8-flash` by default.
+- **Monitoring:** Sentry, with one project for the backend and one for the interface.
 - **Infrastructure:** monorepo and Docker Compose, run locally only. The frontend container serves files through nginx and forwards `/api/*` to the backend.
 
 ## 4. Structure
@@ -142,7 +144,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 
 **Secrets**
 - `GEMINI_API_KEY` and database passwords only in environment variables. `.env` is in `.gitignore`, and `.env.example` contains no real values. The repository is public.
-- The frontend never connects to Gemini. Do not log the key, user code or the browser identifier. This is why the database driver has `logServerErrorDetail: false`: otherwise a database error contains the whole rejected row.
+- The frontend never connects to Gemini. Its only connection outside the application is to Sentry. Do not log the key, user code or the browser identifier. This is why the database driver has `logServerErrorDetail: false`: otherwise a database error contains the whole rejected row.
 
 **SSRF in `GithubFetchService`**
 - Only `https`, the default port, no credentials in the URL, and an exact host comparison: `github.com` or `raw.githubusercontent.com`.
@@ -166,7 +168,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 **Infrastructure**
 - Expose the application port only on `127.0.0.1`. Do not expose the PostgreSQL and backend ports outside the Docker network, except on `127.0.0.1` for local work. In Compose the backend publishes no port.
 - The backend and nginx run without root in their containers.
-- nginx adds a Content Security Policy, so the page can load nothing from other sites and send nothing to them.
+- nginx adds a Content Security Policy, so the page can load nothing from other sites and send data only to Sentry.
 
 ## 11. Tests and definition of done
 
@@ -184,3 +186,15 @@ The owner's rules, agreed in December 2026. Colours and fonts are defined in `fr
 - Inter for the interface, JetBrains Mono with ligatures for code (13-14 px, line height 1.6).
 - The workspace fills the window: a 52 px top bar and two equal panels, stacked on a phone.
 - Never: marketing sections, gradients, glows, drop shadows, container corners over 10 px or button corners over 6 px.
+
+## 13. Sentry
+
+Agreed in December 2026: the application reports errors and timings to Sentry, and nothing else.
+
+- `SENTRY_DSN` (backend) and `VITE_SENTRY_DSN` (interface) come from `.env`. When they are empty, nothing is sent. The interface receives its address during the build, so rebuild the image after changing it.
+- Never send pasted code, generated tests, the Gemini key, cookies, headers, query parameters or request contents. No Session Replay, and no Sentry Logs. Clicks and console messages are not recorded either, because they can contain file names or code (`frontend/src/instrument.ts`).
+- The backend reports what it logs as an error (`sentry-logback`), so the rules for logs in section 10 also protect Sentry. Expected failures (`ApiException`) are not reported.
+- The interface times every visit, because there is one user. The backend times only requests that the interface already times, which leaves out the Docker health check.
+- Tests never send anything: `backend/src/test/resources/config/application.yaml` turns Sentry off, and the interface tests do not load `instrument.ts`.
+- Docker reports as `production`, and running the parts by hand as `development`.
+- Errors from the Docker version of the interface show minified code. Readable ones need source maps and a Sentry token, which must never be committed.

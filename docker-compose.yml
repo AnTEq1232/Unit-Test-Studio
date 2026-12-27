@@ -29,6 +29,8 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
       GENERATION_LIMIT_PER_MINUTE: ${GENERATION_LIMIT_PER_MINUTE:-5}
       GENERATION_LIMIT_PER_DAY: ${GENERATION_LIMIT_PER_DAY:-30}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
       # Reachable only inside the Docker network, because no port is published
       SERVER_ADDRESS: 0.0.0.0
     depends_on:
@@ -43,7 +45,10 @@ services:
       timeout: 5s
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     ports:
       # Local access only, never bind to 0.0.0.0
       - "127.0.0.1:${APP_PORT:-3000}:8080"

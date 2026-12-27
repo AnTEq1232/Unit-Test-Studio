@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The .env in the repository root. Only names starting with VITE_ reach the browser.
+  envDir: "..",
   resolve: {
     // Monaco carries its own copy of DOMPurify with a known vulnerability, so the fixed package replaces it.
     // Remove this and the override in package.json when Monaco updates it.

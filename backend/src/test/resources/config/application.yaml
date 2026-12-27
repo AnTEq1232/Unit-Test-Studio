@@ -1,0 +1,3 @@
+# Added to the main settings. Tests must not send anything to Sentry, even when .env has its address.
+sentry:
+  dsn: ""
