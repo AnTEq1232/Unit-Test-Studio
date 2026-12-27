@@ -59,6 +59,10 @@ unit-test-studio/
 ├── .env.example
 ├── CLAUDE.md
 ├── docs/demo.gif             # recording shown in the README
+├── CONTRIBUTING.md           # how others can help
+├── LICENSE                   # MIT
+├── SECURITY.md               # how to report a vulnerability
+├── .github/                  # issue forms, the pull request template and the tests run on every pull request
 ├── .claude/skills/           # third-party design skills, listed in its README.md
 ├── backend/
 │   ├── Dockerfile

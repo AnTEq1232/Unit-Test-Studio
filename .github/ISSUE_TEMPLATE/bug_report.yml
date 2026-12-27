@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Do not paste API keys, the contents of `.env` or confidential code.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead. Include the exact error message, if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the application
+        2. Paste this code
+        3. Press Generate
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where does it happen?
+      options:
+        - Generating tests
+        - Fetching a file from GitHub
+        - History
+        - The interface
+        - Installing or starting the application
+        - Somewhere else
+    validations:
+      required: true
+  - type: dropdown
+    id: way-of-running
+    attributes:
+      label: How do you run the application?
+      options:
+        - Everything in Docker Compose
+        - The backend and the interface by hand
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: System and browser
+      placeholder: Windows 11, Chrome
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant part of `docker compose logs backend`, if you have it. Check it for private data first.
+      render: text
