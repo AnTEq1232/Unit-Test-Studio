@@ -135,3 +135,7 @@ The application can report errors and timings to [Sentry](https://sentry.io). Th
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE). The third-party skills in `.claude/skills` keep their own licences, listed in [their README](.claude/skills/README.md).
