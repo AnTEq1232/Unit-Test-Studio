@@ -4,7 +4,7 @@ import { explainFailure, summarize } from "./execution";
 
 const tests = (...outcomes: TestOutcome[]): TestResult[] =>
   outcomes.map((outcome, index) => ({ testName: `test${index}`, outcome, message: null }));
-const completed = (...outcomes: TestOutcome[]) => summarize({ status: "COMPLETED", detail: null, tests: tests(...outcomes) });
+const completed = (...outcomes: TestOutcome[]) => summarize({ status: "COMPLETED", detail: null, tests: tests(...outcomes) }, null);
 
 it("counts the tests", () => {
   expect(completed("PASSED")).toEqual({ passed: true, text: "1 of 1 test passed." });
@@ -39,5 +39,15 @@ it.each<[ExecutionStatus, string | null, string]>([
   ["TIMED_OUT", null, "Stopped: the tests took longer than 20 seconds."],
   ["CRASHED", null, "Stopped: the tests ended without a result."],
 ])("explains %s", (status, detail, text) => {
-  expect(summarize({ status, detail, tests: [] }).text).toContain(text);
+  expect(summarize({ status, detail, tests: [] }, null).text).toContain(text);
+});
+
+it("says what happened to incorrect tests", () => {
+  const passed = { status: "COMPLETED" as const, detail: null, tests: tests("PASSED") };
+  expect(summarize(passed, "REPAIRED")).toEqual({
+    passed: true,
+    text: "1 of 1 test passed. Incorrect tests were fixed automatically.",
+  });
+  expect(summarize({ ...passed, tests: tests("BROKEN") }, "FAILED").text).toMatch(/not your code\. An automatic fix did not work\.$/);
+  expect(summarize(passed, "STARTED").text).toBe("1 of 1 test passed.");
 });

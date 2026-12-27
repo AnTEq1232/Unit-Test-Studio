@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { errorMessage, generateTests, listRuns, runTests } from "../api/client";
+import { errorMessage, generateTests, listRuns, repairTests, runTests } from "../api/client";
 import type { Framework, TestRun } from "../api/types";
 import { HistorySidebar } from "../components/HistorySidebar";
 import { ResultPanel } from "../components/ResultPanel";
@@ -17,9 +17,10 @@ interface Source {
   url: string | null;
 }
 
-/** Running the tests of one run, or the reason why it was not possible. */
+/** What happens to the tests of one run, or the reason why they could not be run. */
 interface ExecutionState {
   runId: string;
+  activity: "running" | "repairing" | null;
   problem: string | null;
 }
 
@@ -85,14 +86,25 @@ export function StudioPage() {
 
   /** The person can open other code in the meantime, so the result is shown only with its own run. */
   async function execute(runId: string) {
-    setExecution({ runId, problem: null });
+    const update = (executed: TestRun) => setRun((current) => (current?.id === runId ? executed : current));
+    const report = (activity: ExecutionState["activity"], problem: string | null = null) =>
+      setExecution((current) => (current?.runId === runId ? { runId, activity, problem } : current));
+
+    setExecution({ runId, activity: "running", problem: null });
+    let executed: TestRun;
     try {
-      const executed = await runTests(runId);
-      setRun((current) => (current?.id === runId ? executed : current));
+      executed = await runTests(runId);
+      update(executed);
     } catch (failure) {
-      const problem = errorMessage(failure);
-      setExecution((current) => (current?.runId === runId ? { runId, problem } : current));
+      report(null, errorMessage(failure));
+      return;
     }
+    if (executed.repair === "POSSIBLE") {
+      report("repairing");
+      // The first tests stay on the screen, so a failure needs no message of its own
+      await repairTests(runId).then(update, () => {});
+    }
+    report(null);
   }
 
   const dragging = useFileDrop(openDropped);
@@ -143,7 +155,7 @@ export function StudioPage() {
         />
         <ResultPanel
           run={run}
-          running={execution?.runId === run?.id && execution?.problem === null}
+          activity={execution?.runId === run?.id ? (execution?.activity ?? null) : null}
           runProblem={execution?.runId === run?.id ? (execution?.problem ?? null) : null}
           busy={busy}
           theme={theme}

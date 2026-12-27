@@ -14,18 +14,19 @@ type Tab = "tests" | "explanations";
 
 interface Props {
   run: TestRun | null;
-  running: boolean;
+  /** What the application is doing with the tests right now. */
+  activity: "running" | "repairing" | null;
   /** Why the tests could not be run. */
   runProblem: string | null;
   busy: boolean;
   theme: Theme;
 }
 
-export function ResultPanel({ run, running, runProblem, busy, theme }: Props) {
+export function ResultPanel({ run, activity, runProblem, busy, theme }: Props) {
   return (
     <section className="panel" aria-label="Generated tests" aria-busy={busy}>
       {run && !busy ? (
-        <Result key={run.id} run={run} summary={summaryOf(run, running, runProblem)} theme={theme} />
+        <Result key={run.id} run={run} summary={summaryOf(run, activity, runProblem)} theme={theme} />
       ) : (
         <>
           <div className="flex h-11 shrink-0 items-center border-b border-line px-4 max-md:h-[52px]">
@@ -38,20 +39,25 @@ export function ResultPanel({ run, running, runProblem, busy, theme }: Props) {
   );
 }
 
-function summaryOf(run: TestRun, running: boolean, runProblem: string | null): ExecutionSummary {
-  if (run.execution) return summarize(run.execution);
-  if (running) return { text: "Running the tests…" };
+function summaryOf(run: TestRun, activity: Props["activity"], runProblem: string | null): ExecutionSummary {
+  if (activity === "repairing") {
+    return { text: "Some tests are written incorrectly. Fixing the tests… This can take a few minutes." };
+  }
+  if (run.execution) return summarize(run.execution, run.repair);
+  if (activity === "running") return { text: "Running the tests…" };
   return { text: runProblem ? `Not run: ${runProblem}` : NOT_RUN };
 }
 
 function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSummary; theme: Theme }) {
   const [tab, setTab] = useState<Tab>("tests");
-  const [highlight, setHighlight] = useState<LineRange | null>(null);
+  const [highlight, setHighlight] = useState<{ code: string; lines: LineRange } | null>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   // A result that arrives while the person is waiting gets attention, and one from the history does not
   const [openedBeforeResult] = useState(run.execution === null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fileName = testFileName(run);
+  // After a repair the same lines may hold another test
+  const shownHighlight = highlight?.code === run.generatedTestCode ? highlight.lines : null;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -73,7 +79,7 @@ function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSumma
 
   function showTest(lines: LineRange) {
     setTab("tests");
-    setHighlight(lines);
+    setHighlight({ code: run.generatedTestCode, lines });
     // The clicked explanation disappears, so the focus moves to the tab that replaced it
     document.getElementById("tab-tests")?.focus();
   }
@@ -119,7 +125,7 @@ function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSumma
       </div>
       <div id="result-view" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-auto">
         {tab === "tests" ? (
-          <CodeEditor label="Generated tests" value={run.generatedTestCode} framework={run.framework} theme={theme} highlight={highlight} readOnly />
+          <CodeEditor label="Generated tests" value={run.generatedTestCode} framework={run.framework} theme={theme} highlight={shownHighlight} readOnly />
         ) : (
           <EdgeCasesList
             edgeCases={run.edgeCases}

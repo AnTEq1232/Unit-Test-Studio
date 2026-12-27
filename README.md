@@ -123,6 +123,7 @@ Right after generating Java tests, the interface calls `POST /api/tests/history/
 - **Isolation:** the pasted code and the tests are untrusted, so the runner has no network, no keys and no access to the database. Its files are read-only, except for a small temporary folder. The backend reaches it through a socket file on a volume that only these two containers share.
 - **Limits:** 20 seconds for compiling and running, 640 MB of memory and one run at a time.
 - **Failed tests** are never changed to pass. They are shown as a possible bug in the code, unless Mockito reports that the test itself is written incorrectly.
+- **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or misuse Mockito, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more of the daily generations.
 - **Not run:** the runner knows only Java 21, JUnit 5, Mockito and AssertJ. A file that needs other classes or libraries is marked as not run, with their names. The same happens when the code or the tests do not compile.
 
 ## Error reports

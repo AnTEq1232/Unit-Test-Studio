@@ -1,7 +1,5 @@
 package com.unittests.studio.generator;
 
-import java.util.List;
-
 import com.unittests.studio.ai.AiResultDto;
 import com.unittests.studio.ai.AiTestGeneratorClient;
 import com.unittests.studio.github.GithubFileUrl;
@@ -33,13 +31,8 @@ class TestGenerationService {
 		String sourceUrl = checkedUrl(request.sourceUrl());
 		dailyLimit.use();
 		AiResultDto result = ai.generate(request.sourceName(), request.sourceCode(), request.framework());
-		List<NewTestRun.NewEdgeCase> edgeCases = result.edgeCases()
-			.stream()
-			.map(edge -> new NewTestRun.NewEdgeCase(edge.title(), edge.category(), edge.description(),
-					edge.testName(), edge.failsIf()))
-			.toList();
 		return history.save(new NewTestRun(browserIdHash, request.sourceName(), sourceUrl, request.framework(),
-				request.sourceCode(), result.testCode(), result.modelUsed(), result.tokensUsed(), edgeCases));
+				request.sourceCode(), result.testCode(), result.modelUsed(), result.tokensUsed(), result.newEdgeCases()));
 	}
 
 	/** Pasted code has no link. Any other value must be a link the application could have fetched. */

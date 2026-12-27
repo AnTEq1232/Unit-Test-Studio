@@ -7,6 +7,9 @@ const GENERATION_TIMEOUT = 330_000;
 /** The backend waits up to a minute for the tests to finish. */
 const EXECUTION_TIMEOUT = 75_000;
 
+/** Both of the above: Gemini writes the tests again, and then they are run. */
+const REPAIR_TIMEOUT = 390_000;
+
 /** Axios reads the XSRF-TOKEN cookie and repeats it in the X-XSRF-TOKEN header by itself. */
 export const http = axios.create({ baseURL: "/api", timeout: 20_000 });
 
@@ -37,6 +40,12 @@ export async function generateTests(request: GenerationRequest): Promise<TestRun
 export async function runTests(id: string): Promise<TestRun> {
   await ensureCsrfToken();
   return (await http.post<TestRun>(`/tests/history/${id}/execution`, null, { timeout: EXECUTION_TIMEOUT })).data;
+}
+
+/** Asks Gemini once to repair incorrect tests. When it does not help, the run comes back with the first ones. */
+export async function repairTests(id: string): Promise<TestRun> {
+  await ensureCsrfToken();
+  return (await http.post<TestRun>(`/tests/history/${id}/repair`, null, { timeout: REPAIR_TIMEOUT })).data;
 }
 
 /** Any answer from the backend sets the cookie. It is missing when the page opened before the backend started. */
