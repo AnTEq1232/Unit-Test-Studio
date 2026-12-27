@@ -202,4 +202,4 @@ Agreed in December 2026: the application reports errors and timings to Sentry, a
 - The interface times every visit, because there is one user. The backend times only requests that the interface already times, which leaves out the Docker health check.
 - Tests never send anything: `backend/src/test/resources/config/application.yaml` turns Sentry off, and the interface tests do not load `instrument.ts`.
 - Docker reports as `production`, and running the parts by hand as `development`.
-- Errors from the Docker version of the interface show minified code. Readable ones need source maps and a Sentry token, which must never be committed.
+- With `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` in `.env`, the Docker build sends source maps to Sentry, so errors from the interface show the original code. The maps are not kept in the image, and the token is a build secret that must never be committed. Without a token, or when Sentry rejects it, the application still builds.

@@ -49,6 +49,10 @@ services:
       context: ./frontend
       args:
         VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        SENTRY_ORG: ${SENTRY_ORG:-}
+        SENTRY_PROJECT: ${SENTRY_PROJECT:-}
+      secrets:
+        - sentry_auth_token
     ports:
       # Local access only, never bind to 0.0.0.0
       - "127.0.0.1:${APP_PORT:-3000}:8080"
@@ -61,6 +65,10 @@ services:
       start_interval: 1s
       interval: 30s
       timeout: 3s
+
+secrets:
+  sentry_auth_token:
+    environment: SENTRY_AUTH_TOKEN
 
 volumes:
   postgres_data:

@@ -117,6 +117,8 @@ $run.edgeCases | Format-Table category, title
 
 The application can report errors and timings to [Sentry](https://sentry.io). This is off until you put the addresses (DSN) of two Sentry projects in `.env`: `SENTRY_DSN` for the backend and `VITE_SENTRY_DSN` for the interface. Then run `docker compose up -d --build --wait` again. Pasted code, generated tests, cookies and the Gemini key are not sent.
 
+Errors from the interface show shortened code, unless you also set `SENTRY_ORG`, `SENTRY_PROJECT` (the project of the interface) and `SENTRY_AUTH_TOKEN` (an organization token). Set them before building, because Docker does not repeat a build when only the token changes.
+
 ## Where things are
 
 | Path | Contents |
