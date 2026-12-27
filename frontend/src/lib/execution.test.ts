@@ -7,8 +7,8 @@ const tests = (...outcomes: TestOutcome[]): TestResult[] =>
 const completed = (...outcomes: TestOutcome[]) => summarize({ status: "COMPLETED", detail: null, tests: tests(...outcomes) });
 
 it("counts the tests", () => {
-  expect(completed("PASSED")).toEqual({ text: "1 of 1 test passed." });
-  expect(completed("PASSED", "PASSED")).toEqual({ text: "2 of 2 tests passed." });
+  expect(completed("PASSED")).toEqual({ passed: true, text: "1 of 1 test passed." });
+  expect(completed("PASSED", "PASSED")).toEqual({ passed: true, text: "2 of 2 tests passed." });
   expect(completed("PASSED", "FAILED")).toEqual({ problem: "1 of 2 tests failed.", text: "It may show a bug in your code." });
   expect(completed("FAILED", "FAILED").text).toBe("They may show bugs in your code.");
 });

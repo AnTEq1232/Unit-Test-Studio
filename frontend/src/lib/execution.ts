@@ -5,6 +5,8 @@ export const NOT_RUN = "These tests have not been run. Check them in your projec
 export interface ExecutionSummary {
   /** Set only when a test did not pass. */
   problem?: string;
+  /** True only when every test passed. */
+  passed?: boolean;
   text: string;
 }
 
@@ -47,7 +49,7 @@ function summarizeTests(tests: TestResult[]): ExecutionSummary {
     const text = broken === 1 ? "The test itself is written incorrectly, not your code." : "The tests themselves are written incorrectly, not your code.";
     return { problem: `${broken} of ${all} failed.`, text };
   }
-  return { text: `${tests.length} of ${all} passed.` };
+  return { passed: true, text: `${tests.length} of ${all} passed.` };
 }
 
 function inBrackets(detail: string | null): string {

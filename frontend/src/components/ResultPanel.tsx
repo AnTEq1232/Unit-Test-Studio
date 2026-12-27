@@ -8,6 +8,7 @@ import type { Theme } from "../lib/theme";
 import { Button, SwapLabel } from "./Button";
 import { CodeEditor } from "./CodeEditor";
 import { EdgeCasesList } from "./EdgeCasesList";
+import { ResultMark } from "./ResultMark";
 
 type Tab = "tests" | "explanations";
 
@@ -47,6 +48,8 @@ function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSumma
   const [tab, setTab] = useState<Tab>("tests");
   const [highlight, setHighlight] = useState<LineRange | null>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  // A result that arrives while the person is waiting gets attention, and one from the history does not
+  const [openedBeforeResult] = useState(run.execution === null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const fileName = testFileName(run);
 
@@ -126,7 +129,11 @@ function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSumma
           />
         )}
       </div>
-      <p role="status" className="flex min-h-[54px] shrink-0 items-center border-t border-line px-4 py-2 text-xs text-muted">
+      <p
+        role="status"
+        className={`relative flex min-h-[54px] shrink-0 items-center gap-2 border-t border-line px-4 py-2 text-xs ${summary.passed ? "text-ink" : "text-muted"} ${summary.passed && openedBeforeResult ? "pulse" : ""}`}
+      >
+        {summary.passed && <ResultMark passed />}
         <span className="min-w-0 wrap-anywhere">
           {summary.problem && <span className="text-danger">{summary.problem} </span>}
           {summary.text}

@@ -99,7 +99,7 @@ unit-test-studio/
     ├── package.json
     └── src/
         ├── api/              # Axios client and DTO types
-        ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, HistorySidebar, Button
+        ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, ResultMark, HistorySidebar, Button
         ├── lib/              # file names and limits, finding a test in the code, describing results, sample files, theme, file drop
         ├── pages/StudioPage.tsx
         ├── test/             # test setup and the stand-in for Monaco
@@ -208,6 +208,7 @@ The owner's rules, agreed in December 2026. Colours and fonts are defined in `fr
 
 - Clean, precise, developer-first minimalism in the spirit of Linear, Raycast and Vercel. It should feel like a native professional tool.
 - Dark theme by default, with a light one behind a switch. One accent colour (indigo `#5E6AD2`), only for the main button and active states.
+- When all tests have just passed, the result line pulses twice in a light tint of the accent, so it is easy to notice. A result opened from the history does not.
 - Inter for the interface, JetBrains Mono with ligatures for code (13-14 px, line height 1.6).
 - The workspace fills the window: a 52 px top bar and two equal panels, stacked on a phone.
 - Never: marketing sections, gradients, glows, drop shadows, container corners over 10 px or button corners over 6 px.
