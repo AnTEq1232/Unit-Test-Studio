@@ -17,7 +17,7 @@ import org.springframework.web.util.UriUtils;
  * attacker, for example inside the local network. The address is built from scratch and always
  * starts with {@link #RAW_ADDRESS}. Only the path comes from the user.
  */
-record GithubFileUrl(URI rawUri, String fileName) {
+public record GithubFileUrl(URI rawUri, String fileName) {
 
 	private static final String PAGE_HOST = "github.com";
 
@@ -29,7 +29,7 @@ record GithubFileUrl(URI rawUri, String fileName) {
 
 	private static final List<String> EXTENSIONS = List.of(".java", ".ts", ".tsx", ".js", ".jsx");
 
-	static GithubFileUrl parse(String url) {
+	public static GithubFileUrl parse(String url) {
 		URI uri = parseGithubAddress(url.strip());
 		List<String> rawPath = rawPath(uri);
 		if (!rawPath.stream().map(GithubFileUrl::decode).allMatch(GithubFileUrl::isSafe)) {

@@ -16,6 +16,8 @@ import org.springframework.data.repository.Repository;
  */
 interface TestRunRepository extends Repository<TestRun, UUID> {
 
+	TestRun save(TestRun run);
+
 	/** Selects only the listed columns, so the code is not even read from the database. */
 	@Query("""
 			SELECT new com.unittests.studio.history.TestRunSummary(

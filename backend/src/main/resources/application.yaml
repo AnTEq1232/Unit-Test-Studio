@@ -27,3 +27,10 @@ studio:
   browser-cookie:
     # The application runs over plain HTTP on localhost. Set to true when served over HTTPS.
     secure: ${BROWSER_COOKIE_SECURE:false}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.8-flash}
+  generation:
+    # Shared by the whole application
+    per-minute: ${GENERATION_LIMIT_PER_MINUTE:5}
+    per-day: ${GENERATION_LIMIT_PER_DAY:30}
