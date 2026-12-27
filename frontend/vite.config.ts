@@ -1,9 +1,26 @@
+import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
+/** Set only during the Docker build. The .env in the repository root is not read here. */
+const sentryToken = loadEnv("", ".", "SENTRY_AUTH_TOKEN").SENTRY_AUTH_TOKEN;
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Sends source maps to Sentry, so errors show the original code. They are not kept in the built files.
+    // The Docker build provides the token, and SENTRY_ORG and SENTRY_PROJECT, which the plugin reads itself.
+    sentryVitePlugin({
+      disable: !sentryToken,
+      telemetry: false,
+      release: { create: false, inject: false },
+      // The application must build even when Sentry rejects the token or is not available
+      errorHandler: (error) => console.warn(`Source maps were not sent to Sentry: ${error.message}`),
+    }),
+  ],
   // The .env in the repository root. Only names starting with VITE_ reach the browser.
   envDir: "..",
   resolve: {
