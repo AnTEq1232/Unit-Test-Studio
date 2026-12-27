@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../api/client";
@@ -12,6 +12,7 @@ vi.mock("../api/client", async (original) => ({
   deleteRun: vi.fn(),
   fetchGithubFile: vi.fn(),
   generateTests: vi.fn(),
+  runTests: vi.fn(),
 }));
 
 const RUN: TestRun = {
@@ -34,6 +35,12 @@ const RUN: TestRun = {
       failsIf: "Fails if an empty basket has a price.",
     },
   ],
+  execution: null,
+};
+
+const EXECUTED: TestRun = {
+  ...RUN,
+  execution: { status: "COMPLETED", detail: null, tests: [{ testName: "emptyBasket", outcome: "PASSED", message: null }] },
 };
 
 const source = () => screen.getByLabelText<HTMLTextAreaElement>("Source code");
@@ -47,6 +54,7 @@ beforeEach(() => {
   vi.mocked(api.getRun).mockResolvedValue(RUN);
   vi.mocked(api.deleteRun).mockResolvedValue();
   vi.mocked(api.generateTests).mockResolvedValue(RUN);
+  vi.mocked(api.runTests).mockResolvedValue(EXECUTED);
 });
 
 describe("generating", () => {
@@ -63,7 +71,6 @@ describe("generating", () => {
       framework: "JAVA_JUNIT5",
     });
     expect(await screen.findByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", RUN.generatedTestCode);
-    screen.getByText("These tests have not been run. Check them in your project.");
 
     await userEvent.click(screen.getByRole("tab", { name: /What is tested/ }));
     screen.getByText("Empty basket");
@@ -88,6 +95,7 @@ describe("generating", () => {
   it("shows explanations without a link when the run has no test names", async () => {
     const older = { ...RUN, edgeCases: [{ ...RUN.edgeCases[0], testName: null, failsIf: null }] };
     vi.mocked(api.generateTests).mockResolvedValue(older);
+    vi.mocked(api.runTests).mockResolvedValue(older);
     render(<StudioPage />);
     type("class Basket {}");
     await userEvent.click(generateButton());
@@ -159,6 +167,77 @@ describe("generating", () => {
   it("says where the code goes before anything is sent", () => {
     render(<StudioPage />);
     screen.getByText(/sent to Google and saved in the history\. Do not paste secrets/);
+  });
+});
+
+describe("running the tests", () => {
+  async function generate() {
+    render(<StudioPage />);
+    type("class Basket {}");
+    await userEvent.click(generateButton());
+  }
+
+  it("runs Java tests right after generating them and marks every test", async () => {
+    let finish = () => {};
+    vi.mocked(api.runTests).mockReturnValue(new Promise((resolve) => (finish = () => resolve(EXECUTED))));
+    await generate();
+    await screen.findByText("Running the tests…");
+    expect(api.runTests).toHaveBeenCalledWith("run-1");
+    await userEvent.click(screen.getByRole("tab", { name: /What is tested/ }));
+    expect(screen.queryByRole("img", { name: "Passed" })).toBeNull();
+
+    finish();
+    await screen.findByText("1 of 1 test passed.");
+    within(screen.getByRole("region", { name: "Boundary" })).getByRole("img", { name: "Passed" });
+  });
+
+  it("shows failed tests first, also one without an explanation", async () => {
+    vi.mocked(api.runTests).mockResolvedValue({
+      ...RUN,
+      execution: {
+        status: "COMPLETED",
+        detail: null,
+        tests: [
+          { testName: "emptyBasket", outcome: "FAILED", message: "Expected 0, but got 5." },
+          { testName: "forgotten", outcome: "FAILED", message: null },
+          { testName: "other", outcome: "PASSED", message: null },
+        ],
+      },
+    });
+    await generate();
+    await screen.findByText("2 of 3 tests failed.");
+    await userEvent.click(screen.getByRole("tab", { name: /What is tested/ }));
+    const failed = within(screen.getByRole("region", { name: "Failed" }));
+    failed.getByText("Empty basket");
+    failed.getByText("Expected 0, but got 5. This may be a bug in your code.");
+    failed.getByText("forgotten");
+    expect(screen.queryByRole("region", { name: "Boundary" })).toBeNull();
+  });
+
+  it("keeps the tests and says why they could not be run", async () => {
+    vi.mocked(api.runTests).mockRejectedValue(new Error());
+    await generate();
+    await screen.findByText(/^Not run: Could not reach the backend/);
+    screen.getByLabelText("Generated tests", { selector: "textarea" });
+  });
+
+  it("does not show the result with other code opened in the meantime", async () => {
+    let finish = () => {};
+    vi.mocked(api.runTests).mockReturnValue(new Promise((resolve) => (finish = () => resolve(EXECUTED))));
+    await generate();
+    await screen.findByText("Running the tests…");
+    drop(new File(["class Other {}"], "Other.java"));
+    await screen.findByRole("heading", { name: "Other.java" });
+    await act(async () => finish());
+    expect(screen.queryByText(/passed/)).toBeNull();
+    screen.getByText(/Paste code on the left/);
+  });
+
+  it("does not run TypeScript tests", async () => {
+    vi.mocked(api.generateTests).mockResolvedValue({ ...RUN, framework: "TS_VITEST" });
+    await generate();
+    await screen.findByText("These tests have not been run. Check them in your project.");
+    expect(api.runTests).not.toHaveBeenCalled();
   });
 });
 

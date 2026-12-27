@@ -31,6 +31,14 @@ interface TestRunRepository extends Repository<TestRun, UUID> {
 	@Query("SELECT r FROM TestRun r LEFT JOIN FETCH r.edgeCases WHERE r.id = :id AND r.browserIdHash = :browserIdHash")
 	Optional<TestRun> findOwned(UUID id, String browserIdHash);
 
+	/** Returns 1 only for the first result of a run, so two requests at once cannot save it twice. */
+	@Modifying(clearAutomatically = true)
+	@Query("""
+			UPDATE TestRun r SET r.executionStatus = :status, r.executionDetail = :detail
+			WHERE r.id = :id AND r.browserIdHash = :browserIdHash AND r.executionStatus IS NULL
+			""")
+	int markExecuted(UUID id, String browserIdHash, ExecutionStatus status, String detail);
+
 	/** Returns the number of deleted runs. The database removes their edge cases (ON DELETE CASCADE). */
 	@Modifying
 	@Query("DELETE FROM TestRun r WHERE r.id = :id AND r.browserIdHash = :browserIdHash")

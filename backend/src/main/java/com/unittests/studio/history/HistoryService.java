@@ -30,8 +30,18 @@ public class HistoryService {
 	}
 
 	@Transactional(readOnly = true)
-	TestRunDetails get(UUID id, String browserIdHash) {
+	public TestRunDetails get(UUID id, String browserIdHash) {
 		return runs.findOwned(id, browserIdHash).map(TestRunDetails::from).orElseThrow(HistoryService::notFound);
+	}
+
+	@Transactional
+	public TestRunDetails saveExecution(UUID id, String browserIdHash, NewExecution execution) {
+		boolean first = runs.markExecuted(id, browserIdHash, execution.status(), execution.detail()) == 1;
+		TestRun run = runs.findOwned(id, browserIdHash).orElseThrow(HistoryService::notFound);
+		if (first) {
+			execution.tests().forEach(test -> run.getTestResults().add(new TestResult(test)));
+		}
+		return TestRunDetails.from(run);
 	}
 
 	@Transactional

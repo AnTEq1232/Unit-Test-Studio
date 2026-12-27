@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { errorMessage, generateTests, listRuns } from "../api/client";
+import { errorMessage, generateTests, listRuns, runTests } from "../api/client";
 import type { Framework, TestRun } from "../api/types";
 import { HistorySidebar } from "../components/HistorySidebar";
 import { ResultPanel } from "../components/ResultPanel";
@@ -17,6 +17,12 @@ interface Source {
   url: string | null;
 }
 
+/** Running the tests of one run, or the reason why it was not possible. */
+interface ExecutionState {
+  runId: string;
+  problem: string | null;
+}
+
 const NOTHING: Source = { code: "", name: "", url: null };
 
 export function StudioPage() {
@@ -24,6 +30,7 @@ export function StudioPage() {
   const [source, setSource] = useState(NOTHING);
   const [framework, setFramework] = useState<Framework>("JAVA_JUNIT5");
   const [run, setRun] = useState<TestRun | null>(null);
+  const [execution, setExecution] = useState<ExecutionState | null>(null);
   const [busy, setBusy] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState("");
@@ -66,11 +73,25 @@ export function StudioPage() {
     setError("");
     setRun(null);
     try {
-      setRun(await generateTests({ sourceCode: source.code, sourceName, sourceUrl: source.url, framework }));
+      const generated = await generateTests({ sourceCode: source.code, sourceName, sourceUrl: source.url, framework });
+      setRun(generated);
+      if (generated.framework === "JAVA_JUNIT5") void execute(generated.id);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** The person can open other code in the meantime, so the result is shown only with its own run. */
+  async function execute(runId: string) {
+    setExecution({ runId, problem: null });
+    try {
+      const executed = await runTests(runId);
+      setRun((current) => (current?.id === runId ? executed : current));
+    } catch (failure) {
+      const problem = errorMessage(failure);
+      setExecution((current) => (current?.runId === runId ? { runId, problem } : current));
     }
   }
 
@@ -120,7 +141,13 @@ export function StudioPage() {
           }
           onGenerate={generate}
         />
-        <ResultPanel run={run} busy={busy} theme={theme} />
+        <ResultPanel
+          run={run}
+          running={execution?.runId === run?.id && execution?.problem === null}
+          runProblem={execution?.runId === run?.id ? (execution?.problem ?? null) : null}
+          busy={busy}
+          theme={theme}
+        />
       </main>
       <p role="status" className="sr-only">
         {busy ? "Generating tests" : run ? "Tests are ready" : ""}

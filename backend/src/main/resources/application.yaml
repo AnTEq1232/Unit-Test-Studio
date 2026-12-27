@@ -47,6 +47,9 @@ studio:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.8-flash}
+  runner:
+    # The socket file of the runner container. Empty outside Docker Compose, and then tests are not run.
+    socket: ${RUNNER_SOCKET:}
   generation:
     # Shared by the whole application
     per-minute: ${GENERATION_LIMIT_PER_MINUTE:5}
