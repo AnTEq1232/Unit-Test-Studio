@@ -28,6 +28,8 @@ To stop it: `docker compose down`. The history is kept. To see what the backend 
 
 The application is meant for your own computer. It is reachable only from there, has no logins, and the free Gemini plan does not allow offering it to other people in the EEA, Switzerland and the United Kingdom.
 
+Everyone who runs it uses their own Gemini key and accepts the [Gemini API terms](https://ai.google.dev/gemini-api/terms), which require you to be at least 18. On the free plan, outside the EEA, Switzerland and the United Kingdom, Google may use what you send to improve its products, and people may read it.
+
 ## How it fits together
 
 ```mermaid
@@ -129,3 +131,11 @@ The application can report errors and timings to [Sentry](https://sentry.io). Th
 | `frontend/src/components` | Parts of the page |
 | `frontend/src/api` | Calls to the backend |
 | `frontend/src/**/*.test.ts(x)` | Interface tests |
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE). The third-party skills in `.claude/skills` keep their own licences, listed in [their README](.claude/skills/README.md).
