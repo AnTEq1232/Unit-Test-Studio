@@ -13,9 +13,10 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - When the conversation moves to a new topic, offer a summary to paste into another session.
 - Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history), step 5 (the interface) and step 6 (`Dockerfile`s, everything in Compose, the final README) are done. The owner still has to make the recording for the portfolio.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub), step 4 (generating tests with Gemini and saving them in the history), step 5 (the interface) and step 6 (`Dockerfile`s, everything in Compose, the final README) are done. The recording for the portfolio is in `docs/demo.gif`.
 
 **Verified commands** (Windows, Docker Desktop must be running):
+- The whole application: `docker compose up -d --build --wait` in the root directory, then open `http://127.0.0.1:3000` (`APP_PORT`).
 - Database: `docker compose up -d --wait postgres` in the root directory, after creating `.env` from `.env.example`.
 - Build and tests: `.\mvnw.cmd verify` in `backend/`.
 - Run: `.\mvnw.cmd spring-boot:run` in `backend/`.
@@ -23,7 +24,6 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - Interface: `npm ci` and `npm run dev` in `frontend/`, then open `http://127.0.0.1:5173` (the backend must be running).
 
 **Checked on Linux, not yet on Windows:**
-- The whole application: `docker compose up -d --build --wait` in the root directory, then open `http://127.0.0.1:3000` (`APP_PORT`).
 - Interface tests: `npm test`. Types and build: `npm run build`. Both in `frontend/`.
 
 ## 2. MVP scope
@@ -58,6 +58,7 @@ unit-test-studio/
 ├── docker-compose.yml        # PostgreSQL, backend, frontend
 ├── .env.example
 ├── CLAUDE.md
+├── docs/demo.gif             # recording shown in the README
 ├── .claude/skills/           # third-party design skills, listed in its README.md
 ├── backend/
 │   ├── Dockerfile
