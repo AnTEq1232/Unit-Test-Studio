@@ -52,9 +52,11 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 			            "type": "string",
 			            "enum": ["NULL_CHECK", "BOUNDARY", "EXCEPTION", "HAPPY_PATH"]
 			          },
-			          "description": { "type": "string" }
+			          "description": { "type": "string" },
+			          "testName": { "type": "string" },
+			          "failsIf": { "type": "string" }
 			        },
-			        "required": ["title", "category", "description"]
+			        "required": ["title", "category", "description", "testName", "failsIf"]
 			      }
 			    }
 			  },
@@ -208,7 +210,7 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 			return isText(testCode) && edgeCases != null && !edgeCases.isEmpty()
 					&& edgeCases.stream()
 						.allMatch(edge -> edge != null && isText(edge.title()) && edge.category() != null
-								&& isText(edge.description()));
+								&& isText(edge.description()) && isText(edge.testName()) && isText(edge.failsIf()));
 		}
 
 		/** PostgreSQL cannot store the null character. */

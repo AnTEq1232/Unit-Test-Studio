@@ -35,7 +35,8 @@ class TestGenerationService {
 		AiResultDto result = ai.generate(request.sourceName(), request.sourceCode(), request.framework());
 		List<NewTestRun.NewEdgeCase> edgeCases = result.edgeCases()
 			.stream()
-			.map(edge -> new NewTestRun.NewEdgeCase(edge.title(), edge.category(), edge.description()))
+			.map(edge -> new NewTestRun.NewEdgeCase(edge.title(), edge.category(), edge.description(),
+					edge.testName(), edge.failsIf()))
 			.toList();
 		return history.save(new NewTestRun(browserIdHash, request.sourceName(), sourceUrl, request.framework(),
 				request.sourceCode(), result.testCode(), result.modelUsed(), result.tokensUsed(), edgeCases));

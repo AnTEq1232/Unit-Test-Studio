@@ -20,11 +20,20 @@ const RUN: TestRun = {
   sourceUrl: null,
   framework: "JAVA_JUNIT5",
   sourceCode: "class Basket {}",
-  generatedTestCode: "class BasketTest {}",
+  generatedTestCode: "class BasketTest {\n    @Test\n    void emptyBasket() {\n    }\n}",
   modelUsed: "gemini",
   tokensUsed: 10,
   createdAt: new Date().toISOString(),
-  edgeCases: [{ id: "case-1", title: "Empty basket", category: "BOUNDARY", description: "The total is zero." }],
+  edgeCases: [
+    {
+      id: "case-1",
+      title: "Empty basket",
+      category: "BOUNDARY",
+      description: "The total is zero.",
+      testName: "emptyBasket",
+      failsIf: "Fails if an empty basket has a price.",
+    },
+  ],
 };
 
 const source = () => screen.getByLabelText<HTMLTextAreaElement>("Source code");
@@ -41,7 +50,7 @@ beforeEach(() => {
 });
 
 describe("generating", () => {
-  it("sends the code and shows the tests and the edge cases", async () => {
+  it("sends the code and shows the tests and what they check", async () => {
     render(<StudioPage />);
     expect(generateButton()).toHaveProperty("disabled", true);
     type("public class Basket {}");
@@ -56,8 +65,35 @@ describe("generating", () => {
     expect(await screen.findByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", RUN.generatedTestCode);
     screen.getByText("These tests have not been run. Check them in your project.");
 
-    await userEvent.click(screen.getByRole("tab", { name: /Edge cases/ }));
+    await userEvent.click(screen.getByRole("tab", { name: /What is tested/ }));
     screen.getByText("Empty basket");
+    screen.getByText("Fails if an empty basket has a price.");
+  });
+
+  it("shows the test in the code after a click on its explanation", async () => {
+    render(<StudioPage />);
+    type("class Basket {}");
+    await userEvent.click(generateButton());
+    await userEvent.click(await screen.findByRole("tab", { name: /What is tested/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Empty basket/ }));
+
+    const tests = () => screen.getByLabelText("Generated tests", { selector: "textarea" });
+    expect(tests().dataset.highlight).toBe("2-4");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "BasketTest.java" }));
+
+    await userEvent.click(screen.getByRole("tab", { name: "BasketTest.java" }));
+    expect(tests().dataset.highlight).toBeUndefined();
+  });
+
+  it("shows explanations without a link when the run has no test names", async () => {
+    const older = { ...RUN, edgeCases: [{ ...RUN.edgeCases[0], testName: null, failsIf: null }] };
+    vi.mocked(api.generateTests).mockResolvedValue(older);
+    render(<StudioPage />);
+    type("class Basket {}");
+    await userEvent.click(generateButton());
+    await userEvent.click(await screen.findByRole("tab", { name: /What is tested/ }));
+    screen.getByText("The total is zero.");
+    expect(screen.queryByRole("button", { name: /Empty basket/ })).toBeNull();
   });
 
   it("starts with Ctrl+Enter, and only once", async () => {

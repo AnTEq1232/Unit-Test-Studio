@@ -9,6 +9,9 @@ export interface EdgeCase {
   title: string;
   category: EdgeCaseCategory;
   description: string;
+  /** Null, like failsIf, in runs saved before tests were explained one by one. */
+  testName: string | null;
+  failsIf: string | null;
 }
 
 export interface TestRunSummary {

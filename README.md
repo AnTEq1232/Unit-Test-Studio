@@ -2,7 +2,7 @@
 
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). The generated tests are not run, so check them in your own project.
+Every test is explained in plain words. It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). The generated tests are not run, so check them in your own project.
 
 ![Generating tests for a sample class, looking at the edge cases, opening a file from GitHub, and switching to the light theme](docs/demo.gif)
 
@@ -71,7 +71,7 @@ Use the `127.0.0.1` addresses and not `localhost`: a browser treats them as two 
 
 ## How the interface works
 
-The left panel holds the code, and the right one shows the generated tests and edge cases. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
+The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
 
 ## How the history works
 
