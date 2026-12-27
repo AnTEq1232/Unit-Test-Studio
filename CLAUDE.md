@@ -50,6 +50,7 @@ unit-test-studio/
 ├── docker-compose.yml        # PostgreSQL, backend, frontend
 ├── .env.example
 ├── CLAUDE.md
+├── .claude/skills/           # third-party design skills, listed in its README.md
 ├── backend/
 │   ├── Dockerfile
 │   ├── pom.xml

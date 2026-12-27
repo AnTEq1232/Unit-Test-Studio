@@ -2,3 +2,7 @@
 *.sh text eol=lf
 mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Third-party skills: keep the files exactly as published
+.claude/skills/** -text linguist-vendored
+.claude/skills/README.md text=auto -linguist-vendored

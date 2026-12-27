@@ -12,3 +12,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Python cache of the design skills
+__pycache__/
