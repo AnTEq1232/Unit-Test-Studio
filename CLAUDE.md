@@ -58,6 +58,9 @@ unit-test-studio/
 ├── docker-compose.yml        # PostgreSQL, backend, frontend
 ├── .env.example
 ├── CLAUDE.md
+├── CONTRIBUTING.md           # how others can help
+├── SECURITY.md               # how to report a vulnerability
+├── .github/                  # issue forms and the pull request template
 ├── .claude/skills/           # third-party design skills, listed in its README.md
 ├── backend/
 │   ├── Dockerfile
