@@ -2,7 +2,7 @@
 
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-**Status:** the database and the run history in the backend are ready. There is no interface or test generation yet, so the history is empty for now.
+**Status:** the database, the run history and fetching a file from GitHub are ready in the backend. There is no interface or test generation yet, so the history is empty for now.
 
 ## Requirements
 
@@ -40,6 +40,22 @@ To stop the database: `docker compose down` (the data is kept).
 ## How the history works
 
 There are no logins. On the first request the backend stores a cookie with a random identifier in the browser, and keeps only its SHA-256 hash in the database. Every history query filters by that hash, so a browser sees and deletes only its own entries. Clearing cookies means losing access to the history, and entries older than 30 days are deleted automatically.
+
+## How fetching from GitHub works
+
+`POST /api/github/fetch` takes a link to a `.java`, `.ts`, `.tsx`, `.js` or `.jsx` file in a public repository and returns its name and code. The backend connects only to `raw.githubusercontent.com`, does not follow redirects, and stops downloading after 45,000 bytes. The code may have at most 15,000 characters, and a file that is too large gives an error instead of being cut.
+
+To try it while the backend is running, paste this into PowerShell, in any folder:
+
+```powershell
+$api = "http://127.0.0.1:8080"
+$link = "https://github.com/spring-projects/spring-petclinic/blob/main/src/main/java/org/springframework/samples/petclinic/owner/Owner.java"
+$null = Invoke-WebRequest "$api/api/tests/history" -SessionVariable s -UseBasicParsing
+$token = $s.Cookies.GetCookies($api)["XSRF-TOKEN"].Value
+Invoke-RestMethod "$api/api/github/fetch" -Method Post -WebSession $s -Headers @{ "X-XSRF-TOKEN" = $token } -ContentType "application/json" -Body (@{ url = $link } | ConvertTo-Json) | Format-List
+```
+
+The first request only collects the CSRF token, which every `POST` must repeat in a header.
 
 ## Where things are
 

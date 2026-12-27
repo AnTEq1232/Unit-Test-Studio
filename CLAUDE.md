@@ -13,7 +13,7 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - When the conversation moves to a new topic, offer a summary to paste into another session.
 - Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton) and step 2 (browser identifier, history, error format, `SecurityConfig`) are done. History entries will only be created once test generation exists. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`) and step 3 (fetching a file from GitHub) are done. History entries will only be created once test generation exists. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
 
 **Verified commands** (Windows, Docker Desktop must be running):
 - Database: `docker compose up -d --wait` in the root directory, after creating `.env` from `.env.example`.
@@ -56,13 +56,13 @@ unit-test-studio/
 │   └── src/main/
 │       ├── resources/db/migration/V1__init.sql
 │       └── java/com/unittests/studio/
-│           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitFilter
+│           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService
-│           ├── github/       # GithubFetchService
+│           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
 │           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
-│           └── common/       # GlobalExceptionHandler, ApiError
+│           └── common/       # GlobalExceptionHandler, ApiError, ApiException
 └── frontend/
     ├── Dockerfile
     ├── nginx.conf            # /api/* -> backend
@@ -112,7 +112,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
 - A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
 - Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env`. Increase the daily counter atomically before calling Gemini.
-- `POST /api/github/fetch`: 20 per minute.
+- `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
 ## 9. Gemini
@@ -134,7 +134,9 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 **SSRF in `GithubFetchService`**
 - Only `https`, the default port, no credentials in the URL, and an exact host comparison: `github.com` or `raw.githubusercontent.com`.
 - Convert a `github.com/.../blob/...` link to a `raw.githubusercontent.com` address. Reject other `github.com` paths.
-- Redirects disabled, connect and read timeouts of 5 s, size limit enforced while downloading.
+- Redirects disabled, connect and read timeouts of 5 s, size limit enforced while downloading. The read timeout covers the whole download.
+- `GithubFileUrl` checks the link and builds the address to download from scratch. Query parameters and fragments are dropped.
+- Files that are not valid UTF-8 text are rejected, never silently changed.
 - Extensions: `.java`, `.ts`, `.tsx`, `.js`, `.jsx`.
 
 **Backend**
