@@ -29,7 +29,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(AccessDeniedException.class)
 	ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex) {
 		return error(HttpStatus.FORBIDDEN, new HttpHeaders(),
-				"Żądanie odrzucone ze względów bezpieczeństwa. Odśwież stronę i spróbuj ponownie.");
+				"The request was rejected for security reasons. Refresh the page and try again.");
 	}
 
 	@ExceptionHandler(RequestRejectedException.class)
@@ -62,12 +62,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static String messageFor(int status) {
 		return switch (status) {
-			case 400 -> "Nieprawidłowe dane w żądaniu.";
-			case 404 -> "Nie znaleziono takiego adresu.";
-			case 405 -> "Ta operacja nie jest obsługiwana pod tym adresem.";
-			case 415 -> "Nieobsługiwany format danych.";
-			default -> status < 500 ? "Nie udało się przetworzyć żądania."
-					: "Wystąpił nieoczekiwany błąd. Spróbuj ponownie za chwilę.";
+			case 400 -> "The request contains invalid data.";
+			case 404 -> "This address does not exist.";
+			case 405 -> "This operation is not supported at this address.";
+			case 415 -> "This data format is not supported.";
+			default -> status < 500 ? "The request could not be processed."
+					: "An unexpected error occurred. Try again in a moment.";
 		};
 	}
 

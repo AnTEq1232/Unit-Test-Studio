@@ -38,7 +38,7 @@ class HistoryService {
 
 	/** The same answer for a missing and a foreign run, so nobody can check which ids exist. */
 	private static NotFoundException notFound() {
-		return new NotFoundException("Nie znaleziono takiego wpisu w historii tej przeglądarki.");
+		return new NotFoundException("This run was not found in this browser's history.");
 	}
 
 }

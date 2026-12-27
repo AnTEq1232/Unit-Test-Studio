@@ -131,7 +131,7 @@ class HistoryApiTests {
 		String foreignBody = notFoundBody(get(HISTORY + "/" + foreign));
 		String missingBody = notFoundBody(get(HISTORY + "/" + UUID.randomUUID()));
 
-		assertThat(foreignBody).isEqualTo(missingBody).contains("Nie znaleziono");
+		assertThat(foreignBody).isEqualTo(missingBody).contains("not found");
 	}
 
 	@Test
