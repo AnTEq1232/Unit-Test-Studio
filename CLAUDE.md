@@ -17,7 +17,7 @@ Everything in this file has been agreed with the owner. Agree any change with th
 
 **Next steps**, agreed in December 2026, one pull request each:
 1. Explanations and comments for every test (done).
-2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database. A test that fails because of the pasted code stays red and is shown as a possible bug. A file that needs other classes of its project is marked as not run.
+2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database (done). A test that fails because of the pasted code stays red and is shown as a possible bug. A file that needs other classes of its project is marked as not run.
 3. One attempt by the model to repair a badly written test, for example one that does not compile. A test is never changed only to make it pass.
 4. Running the generated React and TypeScript tests.
 
@@ -33,6 +33,7 @@ Tests run by themselves after generating: no new buttons and no accounts.
 
 **Checked on Linux, not yet on Windows:**
 - Interface tests: `npm test`. Types and build: `npm run build`. Both in `frontend/`.
+- Runner tests: `.\mvnw.cmd -f ..\runner\pom.xml verify` in `backend/`.
 
 ## 2. MVP scope
 
@@ -40,12 +41,13 @@ In scope:
 - Pasting code into Monaco Editor (side-by-side view) or fetching a single file from a public GitHub repository.
 - Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
 - Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema. Every test has a comment in the code and one entry that says what it checks and when it fails.
+- Running the generated Java tests by themselves, right after generating (section 14).
 - Run history in PostgreSQL, separate for each browser, without logging in.
 - Error and timing reports to Sentry, for the owner only (section 13).
 - Copying the result and downloading a file (`*Test.java`, `*.test.ts`, and `*.test.tsx` for React components).
 
 Out of scope (do not implement):
-- Compiling and running the generated tests, until step 2 of the next steps. Until then the interface must say that the tests have not been run.
+- Running TypeScript and JavaScript tests, until step 4 of the next steps. Until then the interface must say that these tests have not been run.
 - Logging in and GitHub OAuth.
 - Creating pull requests automatically.
 - Public deployment, VPS, Caddy and SSL.
@@ -57,13 +59,14 @@ Out of scope (do not implement):
 - **Database:** PostgreSQL 16.
 - **AI:** Google Gemini API behind the `AiTestGeneratorClient` interface. The model comes from `GEMINI_MODEL`, `gemini-3.8-flash` by default.
 - **Monitoring:** Sentry, with one project for the backend and one for the interface.
+- **Runner:** Java 21, JUnit 5, Mockito and AssertJ, without Spring.
 - **Infrastructure:** monorepo and Docker Compose, run locally only. The frontend container serves files through nginx and forwards `/api/*` to the backend.
 
 ## 4. Structure
 
 ```text
 unit-test-studio/
-├── docker-compose.yml        # PostgreSQL, backend, frontend
+├── docker-compose.yml        # PostgreSQL, backend, runner, frontend
 ├── .env.example
 ├── CLAUDE.md
 ├── docs/demo.gif             # recording shown in the README
@@ -76,15 +79,20 @@ unit-test-studio/
 │   ├── Dockerfile
 │   ├── pom.xml
 │   └── src/main/
-│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql
+│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql, V3__run_tests.sql
 │       └── java/com/unittests/studio/
 │           ├── config/       # SecurityConfig, SchedulingConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
 │           ├── generator/    # TestGenerationController, TestGenerationService, DailyUsageLimit
+│           ├── execution/    # TestExecutionController, TestExecutionService, TestRunnerClient, SocketTestRunnerClient
 │           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
-│           ├── history/      # TestRun, NewTestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
+│           ├── history/      # TestRun, NewTestRun, EdgeCase, NewExecution, TestResult, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
 │           └── common/       # GlobalExceptionHandler, ApiError, ApiException
+├── runner/                   # its own Maven project, built with the wrapper from backend/
+│   ├── Dockerfile
+│   ├── pom.xml
+│   └── src/main/java/com/unittests/runner/   # RunnerServer, JavaTestRunner, TestProcess, JavaCompilation
 └── frontend/
     ├── Dockerfile
     ├── nginx.conf            # /api/* -> backend
@@ -92,7 +100,7 @@ unit-test-studio/
     └── src/
         ├── api/              # Axios client and DTO types
         ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, HistorySidebar, Button
-        ├── lib/              # file names and limits, finding a test in the code, sample files, theme, file drop
+        ├── lib/              # file names and limits, finding a test in the code, describing results, sample files, theme, file drop
         ├── pages/StudioPage.tsx
         ├── test/             # test setup and the stand-in for Monaco
         └── App.tsx
@@ -102,6 +110,8 @@ unit-test-studio/
 
 - `test_runs`: `id` UUID PK, `browser_id_hash` CHAR(64) NOT NULL, `source_name` VARCHAR, `source_url` VARCHAR NULL, `framework` VARCHAR, `source_code` TEXT, `generated_test_code` TEXT, `model_used` VARCHAR, `tokens_used` INT NULL, `created_at` TIMESTAMPTZ. Index on `(browser_id_hash, created_at DESC)`.
 - `edge_cases`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `title` VARCHAR, `category` VARCHAR (`NULL_CHECK`, `BOUNDARY`, `EXCEPTION`, `HAPPY_PATH`), `description` TEXT, `test_name` VARCHAR NULL, `fails_if` TEXT NULL. One entry explains one generated test. The last two columns come from `V2__explain_tests.sql` and are empty in older runs.
+- `test_runs` also has `execution_status` VARCHAR NULL (`COMPLETED`, `NEEDS_OTHER_CODE`, `CODE_DOES_NOT_COMPILE`, `TEST_DOES_NOT_COMPILE`, `NO_TESTS`, `TIMED_OUT`, `CRASHED`) and `execution_detail` TEXT NULL, from `V3__run_tests.sql`. They are empty when the tests have not been run.
+- `test_results`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `test_name` VARCHAR, `outcome` VARCHAR (`PASSED`, `FAILED`, `BROKEN`), `message` TEXT NULL. `BROKEN` is a test that is written incorrectly.
 - `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
 
 Do not edit a migration that has already run. Add schema changes as `V2__...`, `V3__...`.
@@ -114,6 +124,7 @@ Do not edit a migration that has already run. Add schema changes as `V2__...`, `
 | `POST /api/tests/generate` | Takes `{ sourceCode, sourceName, sourceUrl, framework }`, saves and returns the run with its `edgeCases` |
 | `GET /api/tests/history` | This browser's latest runs, without the full code |
 | `GET /api/tests/history/{id}` | Run details |
+| `POST /api/tests/history/{id}/execution` | Runs the saved Java tests once and returns the run with its `execution`. Later calls return the saved result |
 | `DELETE /api/tests/history/{id}` | Deletes the run |
 
 All errors use the `ApiError` format (JSON) with a message the user can understand: `{ status, message }`.
@@ -138,6 +149,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
 - The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
 - `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
+- Running tests: 20 seconds with compiling, one run at a time. The backend waits at most 60 seconds, and the interface 75.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
 ## 9. Gemini
@@ -180,14 +192,14 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 
 **Infrastructure**
 - Expose the application port only on `127.0.0.1`. Do not expose the PostgreSQL and backend ports outside the Docker network, except on `127.0.0.1` for local work. In Compose the backend publishes no port.
-- The backend and nginx run without root in their containers.
+- The backend, the runner and nginx run without root in their containers.
 - nginx adds a Content Security Policy, so the page can load nothing from other sites and send data only to Sentry.
 
 ## 11. Tests and definition of done
 
 - Backend: JUnit 5 and Mockito, with database tests on a real PostgreSQL through Testcontainers. Frontend: Vitest and React Testing Library.
 - Tests never call the real Gemini or GitHub.
-- Must be covered: history isolation between browsers, URL validation (SSRF), limits, and invalid Gemini responses.
+- Must be covered: history isolation between browsers, URL validation (SSRF), limits, and invalid answers from Gemini and the runner.
 - A change is done when the tests and the build pass and this file matches the code.
 
 ## 12. Interface design
@@ -211,3 +223,14 @@ Agreed in December 2026: the application reports errors and timings to Sentry, a
 - Tests never send anything: `backend/src/test/resources/config/application.yaml` turns Sentry off, and the interface tests do not load `instrument.ts`.
 - Docker reports as `production`, and running the parts by hand as `development`.
 - With `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` in `.env`, the Docker build sends source maps to Sentry, so errors from the interface show the original code. The maps are not kept in the image, and the token is a build secret that must never be committed. Without a token, or when Sentry rejects it, the application still builds.
+
+## 14. Running tests
+
+Agreed in December 2026. Pasted code and generated tests are untrusted, so only the `runner` container may run them, never the backend.
+
+- The runner has `network_mode: none`, a read-only file system, no capabilities, and limits on memory, processors and processes. Never give it a network, an environment variable with a secret, or the Docker socket.
+- The backend talks to it through a Unix socket on the `runner_socket` volume, which the backend mounts read-only. An internal Docker network would let the tests call the backend. One connection carries one JSON request and one JSON answer.
+- The tests could forge the answer, so the backend checks it like any other input. Neither side logs the code or the messages of failed tests.
+- Every run is a new process, stopped after 20 seconds together with everything it started.
+- A failed test is never changed to pass. It is shown as a possible bug in the code, or as an incorrect test when Mockito says so.
+- `RUNNER_SOCKET` is set only in Compose. Without it, the endpoint answers `503` and the interface says that the tests were not run. The rest works as usual.

@@ -38,6 +38,11 @@ public class DiscountCalculator {
         return BigDecimal.ZERO;
     }
 }
+
+interface CustomerRepository {
+
+    int countOrders(long customerId);
+}
 `,
   },
   TS_VITEST: {

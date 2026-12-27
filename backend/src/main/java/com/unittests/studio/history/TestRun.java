@@ -53,6 +53,16 @@ class TestRun {
 	@JoinColumn(name = "test_run_id", nullable = false, updatable = false)
 	private List<EdgeCase> edgeCases = new ArrayList<>();
 
+	/** Null until the tests are run. Set by {@link TestRunRepository#markExecuted}. */
+	@Enumerated(EnumType.STRING)
+	private ExecutionStatus executionStatus;
+
+	private String executionDetail;
+
+	@OneToMany(cascade = CascadeType.PERSIST)
+	@JoinColumn(name = "test_run_id", nullable = false, updatable = false)
+	private List<TestResult> testResults = new ArrayList<>();
+
 	protected TestRun() {
 	}
 
@@ -108,6 +118,18 @@ class TestRun {
 
 	List<EdgeCase> getEdgeCases() {
 		return edgeCases;
+	}
+
+	ExecutionStatus getExecutionStatus() {
+		return executionStatus;
+	}
+
+	String getExecutionDetail() {
+		return executionDetail;
+	}
+
+	List<TestResult> getTestResults() {
+		return testResults;
 	}
 
 }

@@ -28,6 +28,7 @@ jobs:
           cache: maven
       # The database tests start PostgreSQL in Docker, which the runner already has
       - run: ./mvnw -B verify
+      - run: ./mvnw -B -f ../runner/pom.xml verify
 
   frontend:
     name: Interface

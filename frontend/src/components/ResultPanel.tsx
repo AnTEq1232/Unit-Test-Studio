@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { TestRun } from "../api/types";
+import { NOT_RUN, summarize, type ExecutionSummary } from "../lib/execution";
 import { downloadText, testFileName } from "../lib/files";
 import { findTest, type LineRange } from "../lib/findTest";
 import type { Theme } from "../lib/theme";
@@ -12,15 +13,18 @@ type Tab = "tests" | "explanations";
 
 interface Props {
   run: TestRun | null;
+  running: boolean;
+  /** Why the tests could not be run. */
+  runProblem: string | null;
   busy: boolean;
   theme: Theme;
 }
 
-export function ResultPanel({ run, busy, theme }: Props) {
+export function ResultPanel({ run, running, runProblem, busy, theme }: Props) {
   return (
     <section className="panel" aria-label="Generated tests" aria-busy={busy}>
       {run && !busy ? (
-        <Result key={run.id} run={run} theme={theme} />
+        <Result key={run.id} run={run} summary={summaryOf(run, running, runProblem)} theme={theme} />
       ) : (
         <>
           <div className="flex h-11 shrink-0 items-center border-b border-line px-4 max-md:h-[52px]">
@@ -33,7 +37,13 @@ export function ResultPanel({ run, busy, theme }: Props) {
   );
 }
 
-function Result({ run, theme }: { run: TestRun; theme: Theme }) {
+function summaryOf(run: TestRun, running: boolean, runProblem: string | null): ExecutionSummary {
+  if (run.execution) return summarize(run.execution);
+  if (running) return { text: "Running the tests…" };
+  return { text: runProblem ? `Not run: ${runProblem}` : NOT_RUN };
+}
+
+function Result({ run, summary, theme }: { run: TestRun; summary: ExecutionSummary; theme: Theme }) {
   const [tab, setTab] = useState<Tab>("tests");
   const [highlight, setHighlight] = useState<LineRange | null>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
@@ -110,13 +120,17 @@ function Result({ run, theme }: { run: TestRun; theme: Theme }) {
         ) : (
           <EdgeCasesList
             edgeCases={run.edgeCases}
+            results={run.execution?.tests ?? []}
             linesOf={(testName) => findTest(run.generatedTestCode, testName, run.framework)}
             onShowTest={showTest}
           />
         )}
       </div>
-      <p className="flex min-h-[54px] shrink-0 items-center border-t border-line px-4 py-2 text-xs text-muted">
-        These tests have not been run. Check them in your project.
+      <p role="status" className="flex min-h-[54px] shrink-0 items-center border-t border-line px-4 py-2 text-xs text-muted">
+        <span className="min-w-0 wrap-anywhere">
+          {summary.problem && <span className="text-danger">{summary.problem} </span>}
+          {summary.text}
+        </span>
       </p>
     </>
   );

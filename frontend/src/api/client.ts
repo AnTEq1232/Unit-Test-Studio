@@ -4,6 +4,9 @@ import type { GenerationRequest, GithubFile, TestRun, TestRunSummary } from "./t
 /** The backend waits up to 5 minutes for Gemini, so the browser waits a little longer. */
 const GENERATION_TIMEOUT = 330_000;
 
+/** The backend waits up to a minute for the tests to finish. */
+const EXECUTION_TIMEOUT = 75_000;
+
 /** Axios reads the XSRF-TOKEN cookie and repeats it in the X-XSRF-TOKEN header by itself. */
 export const http = axios.create({ baseURL: "/api", timeout: 20_000 });
 
@@ -28,6 +31,12 @@ export async function fetchGithubFile(url: string): Promise<GithubFile> {
 export async function generateTests(request: GenerationRequest): Promise<TestRun> {
   await ensureCsrfToken();
   return (await http.post<TestRun>("/tests/generate", request, { timeout: GENERATION_TIMEOUT })).data;
+}
+
+/** Runs the tests of a saved run and returns it with the result. */
+export async function runTests(id: string): Promise<TestRun> {
+  await ensureCsrfToken();
+  return (await http.post<TestRun>(`/tests/history/${id}/execution`, null, { timeout: EXECUTION_TIMEOUT })).data;
 }
 
 /** Any answer from the backend sets the cookie. It is missing when the page opened before the backend started. */

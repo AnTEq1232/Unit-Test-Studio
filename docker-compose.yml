@@ -18,6 +18,33 @@ services:
       timeout: 3s
       retries: 10
 
+  # Compiles and runs the generated tests. The code is untrusted, so this container has no network,
+  # no settings and no secrets, and the backend reaches it only through a socket file.
+  runner:
+    build:
+      context: ./runner
+      additional_contexts:
+        backend: ./backend
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    cpus: 2
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=64m
+    volumes:
+      - runner_socket:/run/studio
+    # The tests can break this container, but only until the next start
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/studio/runner.sock"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
+      timeout: 3s
+
   backend:
     build: ./backend
     environment:
@@ -33,7 +60,13 @@ services:
       SENTRY_ENVIRONMENT: production
       # Reachable only inside the Docker network, because no port is published
       SERVER_ADDRESS: 0.0.0.0
+      RUNNER_SOCKET: /run/studio/runner.sock
+    volumes:
+      - runner_socket:/run/studio:ro
     depends_on:
+      # Also makes the runner the first to use the volume, so its folder belongs to the right user
+      runner:
+        condition: service_healthy
       postgres:
         condition: service_healthy
     healthcheck:
@@ -72,3 +105,4 @@ secrets:
 
 volumes:
   postgres_data:
+  runner_socket:
