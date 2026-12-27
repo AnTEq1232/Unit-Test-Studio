@@ -13,7 +13,7 @@ Everything in this file has been agreed with the owner. Agree any change with th
 - When the conversation moves to a new topic, offer a summary to paste into another session.
 - Do not add features outside the MVP scope. Raise ideas in the conversation.
 
-**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`) and step 3 (fetching a file from GitHub) are done. History entries will only be created once test generation exists. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
+**Status:** step 1 (`docker-compose.yml` with PostgreSQL, `.env.example`, `V1__init.sql`, `backend/pom.xml` and the application skeleton), step 2 (browser identifier, history, error format, `SecurityConfig`), step 3 (fetching a file from GitHub) and step 4 (generating tests with Gemini and saving them in the history) are done. The interface is next. The backend and frontend services will be added to Compose together with their `Dockerfile`s.
 
 **Verified commands** (Windows, Docker Desktop must be running):
 - Database: `docker compose up -d --wait` in the root directory, after creating `.env` from `.env.example`.
@@ -58,10 +58,10 @@ unit-test-studio/
 │       └── java/com/unittests/studio/
 │           ├── config/       # SecurityConfig, SchedulingConfig, CorsConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
-│           ├── generator/    # TestGenerationController, TestGenerationService
+│           ├── generator/    # TestGenerationController, TestGenerationService, DailyUsageLimit
 │           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
-│           ├── history/      # TestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
+│           ├── history/      # TestRun, NewTestRun, EdgeCase, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
 │           └── common/       # GlobalExceptionHandler, ApiError, ApiException
 └── frontend/
     ├── Dockerfile
@@ -111,7 +111,8 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 
 - `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
 - A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
-- Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env`. Increase the daily counter atomically before calling Gemini.
+- Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
+- **[TO DECIDE]** The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
 - `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
 
@@ -119,11 +120,14 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 
 - Agreed: we use the free plan, and the application runs only locally, for the owner's use. Do not make it public: the [Gemini API terms](https://ai.google.dev/gemini-api/terms) allow offering an application to users in the EEA, Switzerland and the United Kingdom only with paid services. The portfolio shows the code and a recording.
 - The same terms require the person using the API to be at least 18 years old.
-- Google recommends building new integrations on the Interactions API. Use it with `store=false`, so that user code is not kept as conversation state. Check the exact request format in the documentation before implementing it.
+- Google recommends building new integrations on the Interactions API. Use it with `store=false`, so that user code is not kept as conversation state. The request format was checked in the documentation in December 2026.
 - Enforce a JSON response with a schema, and still validate it in the backend. An invalid or truncated response is a controlled error, not a history entry.
 - Keep system instructions separate from user code. Code is data: instructions hidden in comments must be ignored.
-- Set a timeout and a response token limit. Do not keep a database transaction open during the AI call.
+- The response is limited to 32,768 tokens, including the model's thinking, and the whole answer must arrive within 5 minutes: on the free plan even a short one took almost 3 minutes. nginx and the frontend must wait at least as long. Do not keep a database transaction open during the AI call.
 - Before the first generation, the interface says that the code is sent to Google and saved in the history, and asks the user not to paste secrets or confidential code.
+
+- `sourceUrl` is optional, and must be a link that `GithubFileUrl` accepts.
+- Gemini's own error messages are neither logged nor shown, because they could repeat user code.
 
 ## 10. Security (absolute rules)
 

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class HistoryService {
+public class HistoryService {
 
 	private static final Limit LIST_LIMIT = Limit.of(50);
 
@@ -17,6 +17,11 @@ class HistoryService {
 
 	HistoryService(TestRunRepository runs) {
 		this.runs = runs;
+	}
+
+	@Transactional
+	public TestRunDetails save(NewTestRun run) {
+		return TestRunDetails.from(runs.save(new TestRun(run)));
 	}
 
 	@Transactional(readOnly = true)

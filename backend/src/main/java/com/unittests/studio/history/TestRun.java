@@ -1,18 +1,21 @@
 package com.unittests.studio.history;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -22,6 +25,7 @@ import org.hibernate.type.SqlTypes;
 class TestRun {
 
 	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
 	@JdbcTypeCode(SqlTypes.CHAR)
@@ -45,12 +49,25 @@ class TestRun {
 
 	private Instant createdAt;
 
-	@OneToMany
-	@JoinColumn(name = "test_run_id")
-	@OrderBy("category, title")
+	@OneToMany(cascade = CascadeType.PERSIST)
+	@JoinColumn(name = "test_run_id", nullable = false, updatable = false)
 	private List<EdgeCase> edgeCases = new ArrayList<>();
 
 	protected TestRun() {
+	}
+
+	TestRun(NewTestRun run) {
+		this.browserIdHash = run.browserIdHash();
+		this.sourceName = run.sourceName();
+		this.sourceUrl = run.sourceUrl();
+		this.framework = run.framework();
+		this.sourceCode = run.sourceCode();
+		this.generatedTestCode = run.generatedTestCode();
+		this.modelUsed = run.modelUsed();
+		this.tokensUsed = run.tokensUsed();
+		// The precision of PostgreSQL, so the saved time is the same as the returned one
+		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		run.edgeCases().forEach(edge -> this.edgeCases.add(new EdgeCase(edge)));
 	}
 
 	UUID getId() {

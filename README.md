@@ -2,7 +2,7 @@
 
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-**Status:** the database, the run history and fetching a file from GitHub are ready in the backend. There is no interface or test generation yet, so the history is empty for now.
+**Status:** the backend is ready: it fetches a file from GitHub, generates tests with Gemini and keeps the run history. There is no interface yet.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ Java 21, Docker Desktop and Git. Maven is not needed, because the project includ
 
 ## Running it (PowerShell)
 
-1. Copy the settings and set your own `POSTGRES_PASSWORD` in `.env`:
+1. Copy the settings, then set your own `POSTGRES_PASSWORD` and a `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) in `.env`:
 
    ```powershell
    Copy-Item .env.example .env
@@ -32,7 +32,7 @@ Java 21, Docker Desktop and Git. Maven is not needed, because the project includ
 
 The backend runs at `http://127.0.0.1:8080`. Open in a browser:
 
-- `http://127.0.0.1:8080/api/tests/history`: an empty history, `[]`.
+- `http://127.0.0.1:8080/api/tests/history`: the history, `[]` at first.
 - `http://127.0.0.1:8080/api/tests/history/00000000-0000-0000-0000-000000000000`: a readable `404` error.
 
 To stop the database: `docker compose down` (the data is kept).
@@ -56,6 +56,26 @@ Invoke-RestMethod "$api/api/github/fetch" -Method Post -WebSession $s -Headers @
 ```
 
 The first request only collects the CSRF token, which every `POST` must repeat in a header.
+
+## How generating tests works
+
+`POST /api/tests/generate` sends the code to Google Gemini, checks the answer and saves it in the history. Do not send secrets or confidential code. The generated tests have not been run.
+
+- **Limits:** 15,000 characters of code, 5 generations per minute and 30 per day. The daily counter is kept in the database, so a restart does not reset it.
+- **Answer format:** Gemini must answer in a fixed JSON format, and the backend checks it again. A cut off or invalid answer gives an error and is not saved.
+- **Instructions hidden in the code:** the code is sent separately from the instructions for the model, which is told to treat it only as data.
+
+To try it while the backend is running, paste this into PowerShell. On the free plan the answer can take a few minutes:
+
+```powershell
+$api = "http://127.0.0.1:8080"
+$code = "public class Discount { public static int apply(int price, int percent) { if (percent < 0 || percent > 100) throw new IllegalArgumentException(); return price - price * percent / 100; } }"
+$null = Invoke-WebRequest "$api/api/tests/history" -SessionVariable s -UseBasicParsing
+$token = $s.Cookies.GetCookies("$api/api/")["XSRF-TOKEN"].Value
+$run = Invoke-RestMethod "$api/api/tests/generate" -Method Post -TimeoutSec 330 -WebSession $s -Headers @{ "X-XSRF-TOKEN" = $token } -ContentType "application/json" -Body (@{ sourceName = "Discount.java"; sourceCode = $code; framework = "JAVA_JUNIT5" } | ConvertTo-Json)
+$run.generatedTestCode
+$run.edgeCases | Format-Table category, title
+```
 
 ## Where things are
 
