@@ -3,6 +3,8 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
+# Written into the page during the build. Empty turns Sentry off.
+ARG VITE_SENTRY_DSN=
 RUN npm run build
 
 # nginx running without root, so it listens on a port above 1024

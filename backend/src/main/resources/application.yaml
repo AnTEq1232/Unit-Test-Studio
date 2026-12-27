@@ -23,6 +23,23 @@ server:
   # Local access only by default
   address: ${SERVER_ADDRESS:127.0.0.1}
 
+# Reports errors and timings. Without an address nothing is sent.
+# User code, cookies, request contents and the Gemini key must never be sent.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:development}
+  # Times only the requests that the interface already times, so the Docker health check is left out
+  traces-sample-rate: 0.0
+  attach-server-name: false
+  max-request-body-size: none
+  data-collection:
+    user-info: false
+    cookies.mode: "off"
+    http-headers.request.mode: "off"
+    http-headers.response.mode: "off"
+    http-bodies: ""
+    url-query-params.mode: "off"
+
 studio:
   browser-cookie:
     # The application runs over plain HTTP on localhost. Set to true when served over HTTPS.
