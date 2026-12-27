@@ -89,6 +89,37 @@ describe("generating", () => {
     expect(source().value).toHaveLength(15_001);
   });
 
+  it("waits for a file from GitHub, so the tests match the code on screen", async () => {
+    let arrive = () => {};
+    vi.mocked(api.fetchGithubFile).mockReturnValue(
+      new Promise((resolve) => (arrive = () => resolve({ sourceName: "sum.ts", sourceCode: "export {}" }))),
+    );
+    render(<StudioPage />);
+    type("class Basket {}");
+    await userEvent.click(screen.getByRole("button", { name: "From GitHub" }));
+    await userEvent.type(screen.getByLabelText(/Link to a file/), "https://github.com/a/b/blob/main/sum.ts{Enter}");
+    expect(generateButton()).toHaveProperty("disabled", true);
+    fireEvent.keyDown(source(), { key: "Enter", ctrlKey: true });
+    expect(api.generateTests).not.toHaveBeenCalled();
+
+    arrive();
+    await screen.findByRole("heading", { name: "sum.ts" });
+    expect(generateButton()).toHaveProperty("disabled", false);
+  });
+
+  it("does not fetch another file while generating", async () => {
+    vi.mocked(api.generateTests).mockReturnValue(new Promise(() => {}));
+    render(<StudioPage />);
+    type("class Basket {}");
+    await userEvent.click(screen.getByRole("button", { name: "From GitHub" }));
+    const link = screen.getByLabelText(/Link to a file/);
+    await userEvent.type(link, "https://github.com/a/b/blob/main/sum.ts");
+    fireEvent.keyDown(link, { key: "Enter", ctrlKey: true });
+    await screen.findByText(/Waiting for Gemini/);
+    await userEvent.type(link, "{Enter}");
+    expect(api.fetchGithubFile).not.toHaveBeenCalled();
+  });
+
   it("says where the code goes before anything is sent", () => {
     render(<StudioPage />);
     screen.getByText(/sent to Google and saved in the history\. Do not paste secrets/);

@@ -6,10 +6,11 @@ import { Button, SwapLabel } from "./Button";
 
 interface Props {
   disabled: boolean;
+  onLoadingChange: (loading: boolean) => void;
   onFetched: (file: GithubFile, url: string) => void;
 }
 
-export function GithubImportBar({ disabled, onFetched }: Props) {
+export function GithubImportBar({ disabled, onLoadingChange, onFetched }: Props) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -28,8 +29,10 @@ export function GithubImportBar({ disabled, onFetched }: Props) {
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (loading) return;
+    // The form can still be open when the shortcut starts a generation
+    if (loading || disabled) return;
     setLoading(true);
+    onLoadingChange(true);
     setError("");
     try {
       const link = url.trim();
@@ -40,6 +43,7 @@ export function GithubImportBar({ disabled, onFetched }: Props) {
       setError(errorMessage(failure));
     } finally {
       setLoading(false);
+      onLoadingChange(false);
     }
   }
 
@@ -76,7 +80,7 @@ export function GithubImportBar({ disabled, onFetched }: Props) {
               placeholder="https://github.com/…"
               className="h-[30px] min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 placeholder:text-muted max-md:h-11 max-md:text-base"
             />
-            <Button look="outline" type="submit" disabled={loading}>
+            <Button look="outline" type="submit" disabled={loading || disabled}>
               <SwapLabel first="Fetch" second="Fetching" swapped={loading} />
             </Button>
           </div>

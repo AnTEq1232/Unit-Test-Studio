@@ -25,11 +25,13 @@ export function StudioPage() {
   const [framework, setFramework] = useState<Framework>("JAVA_JUNIT5");
   const [run, setRun] = useState<TestRun | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [error, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const tooLong = source.code.length > MAX_CHARACTERS;
-  const canGenerate = !busy && !tooLong && source.code.trim() !== "";
+  // A file from GitHub replaces the code when it arrives, so it has to arrive before generating
+  const canGenerate = !busy && !fetching && !tooLong && source.code.trim() !== "";
 
   // The first answer sets the CSRF cookie. If it fails, the next action reports the problem.
   useEffect(() => {
@@ -112,6 +114,7 @@ export function StudioPage() {
             setError("");
           }}
           onFrameworkChange={setFramework}
+          onFetchingChange={setFetching}
           onFetched={(file, url) =>
             openSource({ code: file.sourceCode, name: file.sourceName, url }, frameworkFor(file.sourceName))
           }
