@@ -187,7 +187,8 @@ describe("running the tests", () => {
     expect(screen.queryByRole("img", { name: "Passed" })).toBeNull();
 
     finish();
-    await screen.findByText("1 of 1 test passed.");
+    const result = (await screen.findByText("1 of 1 test passed.")).closest("p")!;
+    expect(result.classList.contains("pulse")).toBe(true);
     within(screen.getByRole("region", { name: "Boundary" })).getByRole("img", { name: "Passed" });
   });
 
@@ -239,6 +240,15 @@ describe("running the tests", () => {
     await screen.findByText("These tests have not been run. Check them in your project.");
     expect(api.runTests).not.toHaveBeenCalled();
   });
+});
+
+it("does not pulse a result opened from the history", async () => {
+  vi.mocked(api.getRun).mockResolvedValue(EXECUTED);
+  render(<StudioPage />);
+  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Basket\.java/ }));
+  const result = (await screen.findByText("1 of 1 test passed.")).closest("p")!;
+  expect(result.classList.contains("pulse")).toBe(false);
 });
 
 describe("opening code", () => {
