@@ -9,6 +9,7 @@ import com.unittests.studio.ai.AiTestGeneratorClient;
 import com.unittests.studio.common.ApiException;
 import com.unittests.studio.generator.DailyUsageLimit;
 import com.unittests.studio.history.ExecutionStatus;
+import com.unittests.studio.history.Framework;
 import com.unittests.studio.history.HistoryService;
 import com.unittests.studio.history.NewExecution;
 import com.unittests.studio.history.NewExecution.NewTestResult;
@@ -54,7 +55,8 @@ class TestRepairService {
 			AiResultDto repaired = ai.repair(run.sourceName(), run.sourceCode(), run.generatedTestCode(),
 					problems(run.execution()), run.framework());
 			if (keepsCorrectTests(run, repaired.testCode())) {
-				NewExecution execution = runner.run(run.sourceCode(), repaired.testCode());
+				NewExecution execution = runner.run(run.framework(), run.sourceName(), run.sourceCode(),
+						repaired.testCode());
 				if (isBetter(run.execution(), execution)) {
 					return history.saveRepair(id, browserIdHash, repaired.testCode(), repaired.newEdgeCases(),
 							repaired.tokensUsed(), execution);
@@ -81,14 +83,21 @@ class TestRepairService {
 
 	/** Compares the tests that ran correctly, whether they passed or not. */
 	private static boolean keepsCorrectTests(TestRunDetails run, String repairedCode) {
-		Map<String, String> before = JavaMethods.of(run.generatedTestCode());
-		Map<String, String> after = JavaMethods.of(repairedCode);
+		Map<String, String> before = tests(run.framework(), run.generatedTestCode());
+		Map<String, String> after = tests(run.framework(), repairedCode);
 		return run.execution()
 			.tests()
 			.stream()
 			.filter(test -> test.outcome() != TestOutcome.BROKEN)
 			.map(TestResultDetails::testName)
 			.allMatch(name -> before.containsKey(name) && before.get(name).equals(after.get(name)));
+	}
+
+	private static Map<String, String> tests(Framework framework, String code) {
+		return switch (framework) {
+			case JAVA_JUNIT5 -> JavaMethods.of(code);
+			case TS_VITEST -> TypeScriptTests.of(code);
+		};
 	}
 
 	/** The results of correct tests must not change either: the shared part of the file could alter them. */

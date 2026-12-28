@@ -277,11 +277,11 @@ describe("running the tests", () => {
     });
   });
 
-  it("does not run TypeScript tests", async () => {
+  it("runs TypeScript tests too", async () => {
     vi.mocked(api.generateTests).mockResolvedValue({ ...RUN, framework: "TS_VITEST" });
+    vi.mocked(api.runTests).mockResolvedValue({ ...EXECUTED, framework: "TS_VITEST" });
     await generate();
-    await screen.findByText("These tests have not been run. Check them in your project.");
-    expect(api.runTests).not.toHaveBeenCalled();
+    await screen.findByText("1 of 1 test passed.");
   });
 });
 

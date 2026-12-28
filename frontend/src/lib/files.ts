@@ -43,7 +43,9 @@ export function testFileName(run: Pick<TestRun, "sourceName" | "framework" | "ge
     // Java requires the file to be named after its public class
     return `${/\bclass\s+(\w+Test)\b/.exec(run.generatedTestCode)?.[1] ?? `${base}Test`}.java`;
   }
-  return `${base}.test.${/\.[jt]sx$/i.test(run.sourceName) ? "tsx" : "ts"}`;
+  // A component may also be in a .js file, and its test needs JSX. The runner uses the same rule.
+  const usesReact = /\.[jt]sx$/i.test(run.sourceName) || run.generatedTestCode.includes("@testing-library/react");
+  return `${base}.test.${usesReact ? "tsx" : "ts"}`;
 }
 
 export function downloadText(fileName: string, text: string): void {

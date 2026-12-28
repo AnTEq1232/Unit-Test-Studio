@@ -2,7 +2,7 @@
 
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
-Every test is explained in plain words. It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). Java tests are also run right away, in a container without internet access, and a failed test may show a bug in the pasted code. TypeScript and JavaScript tests are not run yet, so check them in your own project.
+Every test is explained in plain words. It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). The tests are also run right away, in a container without internet access, and a failed test may show a bug in the pasted code.
 
 ![Generating tests for a sample class, looking at the edge cases, opening a file from GitHub, and switching to the light theme](docs/demo.gif)
 
@@ -43,7 +43,7 @@ flowchart LR
     S --> P[(PostgreSQL)]
     S -->|file from a public repository| G[GitHub]
     S -->|code to test| A[Gemini API]
-    S -->|Java code and tests, through a socket file| R[Runner without a network]
+    S -->|code and tests, through socket files| R[Runners without a network: Java and JavaScript]
 ```
 
 ## Working on the code
@@ -68,13 +68,13 @@ You also need Java 21 and Node.js 22.22.2 or newer (24.15 or newer in version 24
 
 Generated tests are run only by the Docker version. With the backend started this way, the interface says that they were not run.
 
-Tests: `.\mvnw.cmd verify` (Docker must be running) and `.\mvnw.cmd -f ..\runner\pom.xml verify` in `backend`, and `npm test` in `frontend`. They never call the real Gemini or GitHub.
+Tests: `.\mvnw.cmd verify` (Docker must be running) and `.\mvnw.cmd -f ..\runner\pom.xml verify` in `backend`, and `npm test` in `frontend` and, after `npm ci`, in `runner-js`. They never call the real Gemini or GitHub.
 
 Use the `127.0.0.1` addresses and not `localhost`: a browser treats them as two different sites, each with its own history.
 
 ## How the interface works
 
-The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After Java tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
+The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After the tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
 
 ## How the history works
 
@@ -118,13 +118,14 @@ $run.edgeCases | Format-Table category, title
 
 ## How running tests works
 
-Right after generating Java tests, the interface calls `POST /api/tests/history/{id}/execution`. The backend passes the saved code and tests to the runner, a separate container, and saves the result in the history.
+Right after generating tests, the interface calls `POST /api/tests/history/{id}/execution`. The backend passes the saved code and tests to a separate container, `runner` for Java or `runner-js` for the rest, and saves the result in the history.
 
-- **Isolation:** the pasted code and the tests are untrusted, so the runner has no network, no keys and no access to the database. Its files are read-only, except for a small temporary folder. The backend reaches it through a socket file on a volume that only these two containers share.
-- **Limits:** 20 seconds for compiling and running, 640 MB of memory and one run at a time.
-- **Failed tests** are never changed to pass. They are shown as a possible bug in the code, unless Mockito reports that the test itself is written incorrectly.
-- **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or misuse Mockito, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more of the daily generations.
-- **Not run:** the runner knows only Java 21, JUnit 5, Mockito and AssertJ. A file that needs other classes or libraries is marked as not run, with their names. The same happens when the code or the tests do not compile.
+- **Isolation:** the pasted code and the tests are untrusted, so the runners have no network, no keys and no access to the database. Their files are read-only, except for a small temporary folder. The backend reaches each of them through a socket file on a volume that only it and that runner share.
+- **Limits:** 20 seconds for compiling and running, 640 MB of memory and one run at a time in each container.
+- **Failed tests** are never changed to pass. They are shown as a possible bug in the code, unless the test itself is written incorrectly, for example when it misuses Mockito or Vitest.
+- **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or are written incorrectly, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more of the daily generations.
+- **React, TypeScript and JavaScript:** styles and pictures imported by the code are replaced with empty ones. Types are removed and not checked, so a mistake in types is not reported.
+- **Not run:** the runners know only Java 21 with JUnit 5, Mockito and AssertJ, and React 19 with Vitest and Testing Library. A file that needs other files, classes or libraries is marked as not run, with their names. The same happens when the code or the tests do not compile.
 
 ## Error reports
 
@@ -138,15 +139,16 @@ Errors from the interface show shortened code, unless you also set `SENTRY_ORG`,
 |---|---|
 | `CLAUDE.md` | Project decisions |
 | `docs/demo.gif` | The recording shown above |
-| `docker-compose.yml` | The database, the backend, the runner and the interface |
-| `backend/Dockerfile`, `runner/Dockerfile`, `frontend/Dockerfile` | How the parts are built |
+| `docker-compose.yml` | The database, the backend, the runners and the interface |
+| `backend/Dockerfile`, `runner/Dockerfile`, `runner-js/Dockerfile`, `frontend/Dockerfile` | How the parts are built |
 | `frontend/nginx.conf` | Serves the page and forwards `/api` |
 | `.env.example` | Settings template, without real values |
 | `backend/pom.xml` | Backend libraries |
 | `backend/src/main/java` | Application code |
 | `backend/src/main/resources/db/migration` | Migrations that create the tables |
 | `backend/src/test/java` | Backend tests |
-| `runner` | The program that compiles and runs generated tests |
+| `runner` | The program that compiles and runs generated Java tests |
+| `runner-js` | The program that runs generated React, TypeScript and JavaScript tests |
 | `frontend/package.json` | Interface libraries and commands |
 | `frontend/src/pages/StudioPage.tsx` | The page: its state and actions |
 | `frontend/src/components` | Parts of the page |

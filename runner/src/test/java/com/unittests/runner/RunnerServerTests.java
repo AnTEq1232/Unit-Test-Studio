@@ -31,7 +31,7 @@ class RunnerServerTests {
 		});
 
 		assertThat(ask(socket, "not json")).isEmpty();
-		assertThat(ask(socket, "{\"sourceCode\": \"class A {\", \"testCode\": \"\"}")).contains("CODE_DOES_NOT_COMPILE",
+		assertThat(ask(socket, "{\"sourceName\": \"A.java\", \"sourceCode\": \"class A {\", \"testCode\": \"\"}")).contains("CODE_DOES_NOT_COMPILE",
 				"line 1", "\"tests\":[]");
 	}
 

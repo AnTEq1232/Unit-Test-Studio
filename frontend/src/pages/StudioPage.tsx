@@ -76,7 +76,7 @@ export function StudioPage() {
     try {
       const generated = await generateTests({ sourceCode: source.code, sourceName, sourceUrl: source.url, framework });
       setRun(generated);
-      if (generated.framework === "JAVA_JUNIT5") void execute(generated.id);
+      void execute(generated.id);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {

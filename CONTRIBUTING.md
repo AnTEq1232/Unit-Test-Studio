@@ -29,7 +29,8 @@ You need your own Gemini API key only to generate tests in the running applicati
    | Part | Folder | Commands |
    |---|---|---|
    | Backend | `backend` | `./mvnw verify` (Docker must be running) |
-   | Runner | `backend` | `./mvnw -f ../runner/pom.xml verify` |
+   | Java runner | `backend` | `./mvnw -f ../runner/pom.xml verify` |
+   | JavaScript runner | `runner-js` | `npm ci`, `npm test` |
    | Interface | `frontend` | `npm ci`, `npm test`, `npm run build` |
 
 4. Update the README or `CLAUDE.md` if your change makes them out of date.
