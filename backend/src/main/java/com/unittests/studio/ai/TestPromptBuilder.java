@@ -29,8 +29,14 @@ class TestPromptBuilder {
 
 			Write the comments, descriptions and failsIf in simple words, for a person who did not write the code.
 
-			Test only the behaviour visible in the code. Do not invent methods or classes, and do not
-			copy the tested code into the test file. Write in English.
+			A test expects what the code is meant to do, which its comments, names and messages describe.
+			The code may contain a mistake and do something else. Then test what they describe, so that the test
+			fails, and never write a test that confirms the mistake. For example, when a comment says that
+			something stops at a limit, test it exactly at that limit, and also one step before and after it.
+			Expect what the code does only when nothing describes something else.
+
+			Do not invent methods, classes or requirements, and do not copy the tested code into the test file.
+			Write in English.
 
 			""";
 
