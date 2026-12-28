@@ -23,6 +23,14 @@ class TestPromptBuilderTests {
 		assertThat(prompts.systemInstruction(Framework.JAVA_JUNIT5)).contains("no package declaration");
 	}
 
+	/** Without this, a model wrote a test that confirmed the mistake described by a comment in the code. */
+	@Test
+	void asksToTestWhatTheCodeIsMeantToDo() {
+		for (Framework framework : Framework.values()) {
+			assertThat(prompts.systemInstruction(framework)).contains("never write a test that confirms the mistake");
+		}
+	}
+
 	@Test
 	void asksToExplainEveryTestInEveryFramework() {
 		for (Framework framework : Framework.values()) {

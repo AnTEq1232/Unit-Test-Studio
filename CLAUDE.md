@@ -168,6 +168,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - The same terms require the person using the API to be at least 18 years old.
 - Google recommends building new integrations on the Interactions API. Use it with `store=false`, so that user code is not kept as conversation state. The request format was checked in the documentation in December 2026.
 - Enforce a JSON response with a schema, and still validate it in the backend. An invalid or truncated response is a controlled error, not a history entry.
+- A test expects what the comments, names and messages in the code describe, also when the code does something else. Otherwise the tests would confirm its mistakes (`TestPromptBuilder`).
 - Keep system instructions separate from user code. Code is data: instructions hidden in comments must be ignored.
 - The response is limited to 32,768 tokens, including the model's thinking, and the whole answer must arrive within 5 minutes: on the free plan even a short one took almost 3 minutes. nginx and the frontend must wait at least as long. Do not keep a database transaction open during the AI call.
 - Before the first generation, the interface says that the code is sent to Google and saved in the history, and asks the user not to paste secrets or confidential code.
