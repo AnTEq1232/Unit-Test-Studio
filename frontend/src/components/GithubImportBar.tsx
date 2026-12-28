@@ -7,7 +7,8 @@ import { Button, SwapLabel } from "./Button";
 interface Props {
   disabled: boolean;
   onLoadingChange: (loading: boolean) => void;
-  onFetched: (file: GithubFile, url: string) => void;
+  /** The form stays open until this ends. */
+  onFetched: (file: GithubFile, url: string) => Promise<void>;
 }
 
 export function GithubImportBar({ disabled, onLoadingChange, onFetched }: Props) {
@@ -36,7 +37,7 @@ export function GithubImportBar({ disabled, onLoadingChange, onFetched }: Props)
     setError("");
     try {
       const link = url.trim();
-      onFetched(await fetchGithubFile(link), link);
+      await onFetched(await fetchGithubFile(link), link);
       setOpen(false);
       setUrl("");
     } catch (failure) {

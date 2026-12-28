@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { GenerationRequest, GithubFile, TestRun, TestRunSummary } from "./types";
+import type { CodeFile, GenerationRequest, GithubFile, TestRun, TestRunSummary } from "./types";
 
 /** The backend waits up to 5 minutes for Gemini, so the browser waits a little longer. */
 const GENERATION_TIMEOUT = 330_000;
@@ -9,6 +9,9 @@ const EXECUTION_TIMEOUT = 75_000;
 
 /** Both of the above: Gemini writes the tests again, and then they are run. */
 const REPAIR_TIMEOUT = 390_000;
+
+/** GitHub may be asked for a few possible names of every file. */
+const RELATED_TIMEOUT = 60_000;
 
 /** Axios reads the XSRF-TOKEN cookie and repeats it in the X-XSRF-TOKEN header by itself. */
 export const http = axios.create({ baseURL: "/api", timeout: 20_000 });
@@ -29,6 +32,12 @@ export async function deleteRun(id: string): Promise<void> {
 export async function fetchGithubFile(url: string): Promise<GithubFile> {
   await ensureCsrfToken();
   return (await http.post<GithubFile>("/github/fetch", { url })).data;
+}
+
+/** Returns those of the files that exist. The paths are relative to the folder of the linked file. */
+export async function fetchRelatedFiles(url: string, paths: string[]): Promise<CodeFile[]> {
+  await ensureCsrfToken();
+  return (await http.post<CodeFile[]>("/github/related", { url, paths }, { timeout: RELATED_TIMEOUT })).data;
 }
 
 export async function generateTests(request: GenerationRequest): Promise<TestRun> {

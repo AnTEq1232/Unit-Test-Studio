@@ -52,11 +52,11 @@ class TestRepairService {
 		}
 		try {
 			dailyLimit.use();
-			AiResultDto repaired = ai.repair(run.sourceName(), run.sourceCode(), run.generatedTestCode(),
-					problems(run.execution()), run.framework());
+			AiResultDto repaired = ai.repair(run.sourceName(), run.sourceCode(), run.otherFiles(),
+					run.generatedTestCode(), problems(run.execution()), run.framework());
 			if (keepsCorrectTests(run, repaired.testCode())) {
 				NewExecution execution = runner.run(run.framework(), run.sourceName(), run.sourceCode(),
-						repaired.testCode());
+						run.otherFiles(), repaired.testCode());
 				if (isBetter(run.execution(), execution)) {
 					return history.saveRepair(id, browserIdHash, repaired.testCode(), repaired.newEdgeCases(),
 							repaired.tokensUsed(), execution);

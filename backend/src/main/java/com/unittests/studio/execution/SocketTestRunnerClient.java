@@ -5,12 +5,14 @@ import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import com.unittests.studio.history.Framework;
 import com.unittests.studio.history.NewExecution;
 import com.unittests.studio.history.NewExecution.NewTestResult;
@@ -60,13 +62,15 @@ class SocketTestRunnerClient implements TestRunnerClient {
 	}
 
 	@Override
-	public NewExecution run(Framework framework, String sourceName, String sourceCode, String testCode) {
+	public NewExecution run(Framework framework, String sourceName, String sourceCode, List<CodeFile> otherFiles,
+			String testCode) {
 		String socket = sockets.get(framework);
 		if (socket.isBlank()) {
 			throw unavailable("Tests are run only when the whole application is started with Docker Compose.");
 		}
 		byte[] answer = exchange(socket, json.writeValueAsBytes(
-				Map.of("sourceName", sourceName, "sourceCode", sourceCode, "testCode", testCode)));
+				Map.of("sourceName", sourceName, "sourceCode", sourceCode, "otherFiles", otherFiles,
+						"testCode", testCode)));
 		NewExecution execution = null;
 		try {
 			execution = json.readValue(answer, NewExecution.class);

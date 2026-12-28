@@ -70,7 +70,7 @@ class TestExecutionApiTests {
 	@Test
 	void runsSavedTestsOnceAndKeepsTheResult() throws Exception {
 		UUID id = insertRun("JAVA_JUNIT5");
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", "class ATest {}")).willAnswer(call -> {
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), "class ATest {}")).willAnswer(call -> {
 			assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
 			return RESULT;
 		});
@@ -79,13 +79,13 @@ class TestExecutionApiTests {
 		assertShowsResult(execute(id, BROWSER));
 		assertShowsResult(mvc.perform(get(HISTORY + id).cookie(browser(BROWSER))));
 
-		verify(runner, times(1)).run(any(), any(), any(), any());
+		verify(runner, times(1)).run(any(), any(), any(), any(), any());
 	}
 
 	@Test
 	void reasonForNotRunningIsKeptToo() throws Exception {
 		UUID id = insertRun("JAVA_JUNIT5");
-		given(runner.run(any(), any(), any(), any()))
+		given(runner.run(any(), any(), any(), any(), any()))
 			.willReturn(new NewExecution(ExecutionStatus.NEEDS_OTHER_CODE, "Price", List.of()));
 
 		execute(id, BROWSER).andExpect(status().isOk());
@@ -98,7 +98,7 @@ class TestExecutionApiTests {
 	@Test
 	void unavailableRunnerLeavesTheRunAsNotRun() throws Exception {
 		UUID id = insertRun("JAVA_JUNIT5");
-		given(runner.run(any(), any(), any(), any())).willThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "No runner."));
+		given(runner.run(any(), any(), any(), any(), any())).willThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "No runner."));
 
 		execute(id, BROWSER).andExpect(status().isServiceUnavailable())
 			.andExpect(jsonPath("$.message").value("No runner."));
@@ -111,7 +111,7 @@ class TestExecutionApiTests {
 	@Test
 	void runsTypeScriptTests() throws Exception {
 		UUID id = insertRun("TS_VITEST");
-		given(runner.run(Framework.TS_VITEST, "A.java", "class A {}", "class ATest {}")).willReturn(RESULT);
+		given(runner.run(Framework.TS_VITEST, "A.java", "class A {}", List.of(), "class ATest {}")).willReturn(RESULT);
 
 		assertShowsResult(execute(id, BROWSER));
 	}
@@ -134,7 +134,7 @@ class TestExecutionApiTests {
 	@Test
 	void deletingTheRunDeletesItsResults() throws Exception {
 		UUID id = insertRun("JAVA_JUNIT5");
-		given(runner.run(any(), any(), any(), any())).willReturn(RESULT);
+		given(runner.run(any(), any(), any(), any(), any())).willReturn(RESULT);
 		execute(id, BROWSER).andExpect(status().isOk());
 
 		jdbc.sql("DELETE FROM test_runs").update();

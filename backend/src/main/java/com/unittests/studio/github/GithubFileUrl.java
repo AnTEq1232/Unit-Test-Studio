@@ -42,6 +42,28 @@ public record GithubFileUrl(URI rawUri, String fileName) {
 		return new GithubFileUrl(URI.create(RAW_ADDRESS + String.join("/", rawPath)), fileName);
 	}
 
+	/**
+	 * Returns another file of the same repository, checked like any other link. The path is relative to
+	 * the folder of this file, and must not lead out of the repository and branch.
+	 */
+	GithubFileUrl resolve(String path) {
+		// /owner/repository/branch/folders/file
+		List<String> parts = new ArrayList<>(List.of(rawUri.getRawPath().substring(1).split("/")));
+		parts.removeLast();
+		for (String part : path.split("/", -1)) {
+			if (!part.equals("..")) {
+				parts.add(UriUtils.encodePathSegment(part, StandardCharsets.UTF_8));
+			}
+			else if (parts.size() > 3) {
+				parts.removeLast();
+			}
+			else {
+				throw notAFile();
+			}
+		}
+		return parse(RAW_ADDRESS + String.join("/", parts));
+	}
+
 	private static URI parseGithubAddress(String url) {
 		URI uri;
 		try {

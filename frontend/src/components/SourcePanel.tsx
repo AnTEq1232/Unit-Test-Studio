@@ -1,30 +1,35 @@
-import type { Framework, GithubFile } from "../api/types";
+import type { CodeFile, Framework, GithubFile } from "../api/types";
 import { MAX_CHARACTERS } from "../lib/files";
 import type { Theme } from "../lib/theme";
 import { Button, SwapLabel } from "./Button";
 import { CodeEditor } from "./CodeEditor";
 import { GithubImportBar } from "./GithubImportBar";
+import { OtherFiles } from "./OtherFiles";
 
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ Enter" : "Ctrl Enter";
 
 interface Props {
   name: string;
   code: string;
+  others: CodeFile[];
+  missing: string[];
   framework: Framework;
   theme: Theme;
   error: string;
   busy: boolean;
+  fetching: boolean;
   canGenerate: boolean;
   dragging: boolean;
   onCodeChange: (code: string, replaced: boolean) => void;
   onFrameworkChange: (framework: Framework) => void;
   onFetchingChange: (fetching: boolean) => void;
-  onFetched: (file: GithubFile, url: string) => void;
+  onFetched: (file: GithubFile, url: string) => Promise<void>;
+  onRemoveOther: (file: CodeFile) => void;
   onGenerate: () => void;
 }
 
 export function SourcePanel(props: Props) {
-  const { name, code, framework, theme, error, busy, canGenerate, dragging } = props;
+  const { name, code, others, missing, framework, theme, error, busy, fetching, canGenerate, dragging } = props;
   return (
     <section className="panel" aria-label="Your code">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2 pl-4 max-md:h-[52px]">
@@ -49,6 +54,14 @@ export function SourcePanel(props: Props) {
         </label>
       </div>
 
+      <OtherFiles
+        files={others}
+        missing={missing}
+        searching={fetching}
+        disabled={busy || fetching}
+        onRemove={props.onRemoveOther}
+      />
+
       <div className="min-h-0 flex-1">
         <CodeEditor
           label="Source code"
@@ -68,7 +81,7 @@ export function SourcePanel(props: Props) {
       )}
       <div className="flex min-h-[54px] shrink-0 items-center gap-x-4 gap-y-2 border-t border-line py-2 pr-2.5 pl-4 text-xs leading-snug text-muted max-lg:flex-wrap">
         <p className="max-w-[52ch] flex-1 text-pretty max-lg:max-w-none max-lg:basis-full">
-          Your code is sent to Google and saved in the history. Do not paste secrets or confidential code.
+          {others.length > 0 ? "All these files are" : "Your code is"} sent to Google and saved in the history. Do not paste secrets or confidential code.
         </p>
         <span className={`ml-auto font-mono whitespace-nowrap ${code.length > MAX_CHARACTERS ? "text-danger" : ""}`}>
           {code.length.toLocaleString("en")} / {MAX_CHARACTERS.toLocaleString("en")}
@@ -81,7 +94,9 @@ export function SourcePanel(props: Props) {
 
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] p-2 text-sm font-medium">
-          <span className="grid size-full place-items-center rounded-md border border-dashed border-accent">Drop the file to open it</span>
+          <span className="grid size-full place-items-center rounded-md border border-dashed border-accent">
+            {missing.length > 0 ? "Drop the missing files to add them" : "Drop a file, or a few that belong together"}
+          </span>
         </div>
       )}
     </section>

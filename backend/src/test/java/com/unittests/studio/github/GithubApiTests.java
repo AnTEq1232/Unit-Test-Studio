@@ -12,8 +12,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import com.unittests.studio.TestcontainersConfiguration;
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,9 +53,13 @@ class GithubApiTests {
 	@Autowired
 	private Bucket githubFetchBucket;
 
+	@Autowired
+	private Bucket githubRelatedBucket;
+
 	@BeforeEach
 	void startWithFullLimit() {
 		githubFetchBucket.reset();
+		githubRelatedBucket.reset();
 	}
 
 	@Test
@@ -105,6 +112,35 @@ class GithubApiTests {
 		mvc.perform(get("/api/tests/history")).andExpect(status().isOk());
 	}
 
+	@Test
+	void returnsRelatedFiles() throws Exception {
+		given(service.fetchRelated(LINK, List.of("ui/Button", "../Price")))
+			.willReturn(List.of(new CodeFile("ui/Button.tsx", "button")));
+
+		mvc.perform(related("[\"ui/Button\", \"../Price\"]"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].name").value("ui/Button.tsx"))
+			.andExpect(jsonPath("$[0].code").value("button"));
+	}
+
+	@Test
+	void relatedFilesHaveTheirOwnLimitAndCheckedPaths() throws Exception {
+		for (String paths : new String[] { "null", "[null]", "[\"\"]", "[\"/a\"]", "[\"a/../b\"]", "[\"node_modules/a\"]",
+				"[" + "\"a\",".repeat(10) + "\"a\"]" }) {
+			mvc.perform(related(paths)).andExpect(status().isBadRequest());
+		}
+		verifyNoInteractions(service);
+		for (int i = 0; i < 13; i++) {
+			mvc.perform(related("[]")).andExpect(status().isOk());
+		}
+
+		mvc.perform(related("[]")).andExpect(status().isTooManyRequests());
+	}
+
+	private MockHttpServletRequestBuilder related(String paths) throws Exception {
+		return send("/api/github/related", "{\"url\": \"" + LINK + "\", \"paths\": " + paths + "}");
+	}
+
 	/** Otherwise any website open in the browser could use up the limit. */
 	@Test
 	void requestsWithoutCsrfTokenAreRejectedAndDoNotUseTheLimit() throws Exception {
@@ -118,9 +154,13 @@ class GithubApiTests {
 	}
 
 	private MockHttpServletRequestBuilder fetch(String body) throws Exception {
+		return send("/api/github/fetch", body);
+	}
+
+	private MockHttpServletRequestBuilder send(String address, String body) throws Exception {
 		Cookie token = mvc.perform(get("/api/tests/history")).andReturn().getResponse().getCookie("XSRF-TOKEN");
 		assertThat(token).isNotNull();
-		return post("/api/github/fetch").contentType(MediaType.APPLICATION_JSON)
+		return post(address).contentType(MediaType.APPLICATION_JSON)
 			.content(body)
 			.cookie(token)
 			.header("X-XSRF-TOKEN", token.getValue());

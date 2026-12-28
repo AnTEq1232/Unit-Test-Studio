@@ -1,6 +1,5 @@
 package com.unittests.runner;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,12 +27,12 @@ final class TestProcess {
 	private TestProcess() {
 	}
 
-	/** Arguments: the file with the code, the file with the test, the folder for classes, the result file. */
+	/** Arguments: the file with the request, the folder for classes, the result file. */
 	public static void main(String[] args) throws Exception {
-		RunRequest request = new RunRequest(Files.readString(Path.of(args[0])), Files.readString(Path.of(args[1])));
-		Path classes = Path.of(args[2]);
+		RunRequest request = RequestFile.read(Path.of(args[0]));
+		Path classes = Path.of(args[1]);
 		RunResult problem = JavaCompilation.compile(request, classes);
-		ResultFile.write(Path.of(args[3]), problem != null ? problem : run(classes));
+		ResultFile.write(Path.of(args[2]), problem != null ? problem : run(classes));
 		// Threads left by the tests must not keep the process alive
 		Runtime.getRuntime().halt(0);
 	}

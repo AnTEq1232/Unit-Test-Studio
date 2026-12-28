@@ -74,7 +74,7 @@ Use the `127.0.0.1` addresses and not `localhost`: a browser treats them as two 
 
 ## How the interface works
 
-The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After the tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
+The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After the tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. When it uses other files of the project, the "Also uses" row lists them and names the missing ones. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
 
 ## How the history works
 
@@ -96,9 +96,18 @@ Invoke-RestMethod "$api/api/github/fetch" -Method Post -WebSession $s -Headers @
 
 The first request only collects the CSRF token, which every `POST` must repeat in a header.
 
+## How files that use other files work
+
+A component often imports another one, and a class often uses other classes. Such files are added to the tested one, help Gemini to understand it, and are there when the tests are run. Only the main file is tested.
+
+- **From GitHub:** the backend finds the files in the same repository and branch (`POST /api/github/related`), also those that are used by other added files.
+- **From your computer:** drop a few files at once. The one that uses the others is tested. A missing file can be dropped later.
+- **Limits:** 10 added files, 15,000 characters in each and 60,000 in all of them, with the tested one.
+- **How they are found:** in TypeScript and JavaScript by the imports, also those that start with `@/` or `~/`. In Java by the imports of the same project and by the names of classes from the same package. These are guesses made from the text of the code, so a name can sometimes be reported as missing although it is not needed.
+
 ## How generating tests works
 
-`POST /api/tests/generate` sends the code to Google Gemini, checks the answer and saves it in the history. Do not send secrets or confidential code.
+`POST /api/tests/generate` sends the code and the added files to Google Gemini, checks the answer and saves it in the history. Do not send secrets or confidential code.
 
 - **Limits:** 15,000 characters of code, 5 generations per minute and 30 per day. The daily counter is kept in the database, so a restart does not reset it.
 - **Answer format:** Gemini must answer in a fixed JSON format, and the backend checks it again. A cut off or invalid answer gives an error and is not saved.
@@ -125,7 +134,7 @@ Right after generating tests, the interface calls `POST /api/tests/history/{id}/
 - **Failed tests** are never changed to pass. They are shown as a possible bug in the code, unless the test itself is written incorrectly, for example when it misuses Mockito or Vitest.
 - **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or are written incorrectly, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more of the daily generations.
 - **React, TypeScript and JavaScript:** styles and pictures imported by the code are replaced with empty ones. Types are removed and not checked, so a mistake in types is not reported.
-- **Not run:** the runners know only Java 21 with JUnit 5, Mockito and AssertJ, and React 19 with Vitest and Testing Library. A file that needs other files, classes or libraries is marked as not run, with their names. The same happens when the code or the tests do not compile.
+- **Not run:** the runners know only Java 21 with JUnit 5, Mockito and AssertJ, and React 19 with Vitest and Testing Library. Code that needs another library or a missing file is marked as not run, with its name. The same happens when the code or the tests do not compile.
 
 ## Error reports
 

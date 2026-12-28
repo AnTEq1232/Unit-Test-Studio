@@ -41,6 +41,10 @@ class TestRun {
 
 	private String sourceCode;
 
+	@OneToMany(cascade = CascadeType.PERSIST)
+	@JoinColumn(name = "test_run_id", nullable = false, updatable = false)
+	private List<OtherFile> otherFiles = new ArrayList<>();
+
 	private String generatedTestCode;
 
 	private String modelUsed;
@@ -76,6 +80,7 @@ class TestRun {
 		this.sourceUrl = run.sourceUrl();
 		this.framework = run.framework();
 		this.sourceCode = run.sourceCode();
+		run.otherFiles().forEach(file -> this.otherFiles.add(new OtherFile(file)));
 		this.generatedTestCode = run.generatedTestCode();
 		this.modelUsed = run.modelUsed();
 		this.tokensUsed = run.tokensUsed();
@@ -102,6 +107,10 @@ class TestRun {
 
 	String getSourceCode() {
 		return sourceCode;
+	}
+
+	List<OtherFile> getOtherFiles() {
+		return otherFiles;
 	}
 
 	String getGeneratedTestCode() {

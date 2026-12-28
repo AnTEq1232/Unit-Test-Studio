@@ -11,6 +11,7 @@ vi.mock("../api/client", async (original) => ({
   getRun: vi.fn(),
   deleteRun: vi.fn(),
   fetchGithubFile: vi.fn(),
+  fetchRelatedFiles: vi.fn(),
   generateTests: vi.fn(),
   runTests: vi.fn(),
   repairTests: vi.fn(),
@@ -22,6 +23,7 @@ const RUN: TestRun = {
   sourceUrl: null,
   framework: "JAVA_JUNIT5",
   sourceCode: "class Basket {}",
+  otherFiles: [],
   generatedTestCode: "class BasketTest {\n    @Test\n    void emptyBasket() {\n    }\n}",
   modelUsed: "gemini",
   tokensUsed: 10,
@@ -71,6 +73,7 @@ describe("generating", () => {
       sourceName: "Basket.java",
       sourceUrl: null,
       framework: "JAVA_JUNIT5",
+      otherFiles: [],
     });
     expect(await screen.findByLabelText("Generated tests", { selector: "textarea" })).toHaveProperty("value", RUN.generatedTestCode);
 
@@ -303,10 +306,8 @@ describe("opening code", () => {
     expect(screen.getByLabelText("Test framework")).toHaveProperty("value", "TS_VITEST");
   });
 
-  it("rejects several files and unsupported files", async () => {
+  it("rejects unsupported files", async () => {
     render(<StudioPage />);
-    drop(new File(["a"], "a.ts"), new File(["b"], "b.ts"));
-    expect((await screen.findByRole("alert")).textContent).toContain("one file");
     drop(new File(["a"], "a.txt"));
     await screen.findByText(/Only \.java/);
   });
@@ -320,6 +321,98 @@ describe("opening code", () => {
     await screen.findByRole("heading", { name: "sum.ts" });
     await userEvent.click(generateButton());
     expect(api.generateTests).toHaveBeenCalledWith(expect.objectContaining({ sourceName: "sum.ts", sourceUrl: url }));
+  });
+});
+
+describe("other files", () => {
+  const CART = 'import { Button } from "./ui/Button";\nimport { price } from "./price";\nexport function Cart() {}';
+  const cart = () => new File([CART], "Cart.tsx");
+  const button = (code = "export const Button = 1;") => new File([code], "Button.tsx");
+  const sent = () => vi.mocked(api.generateTests).mock.calls[0][0].otherFiles;
+
+  it("opens the main one of several dropped files and asks for the missing one", async () => {
+    render(<StudioPage />);
+    drop(button(), cart());
+    await screen.findByRole("heading", { name: "Cart.tsx" });
+    screen.getByText("ui/Button.tsx");
+    screen.getByText("Missing price. Drop the file to add it.");
+
+    drop(new File(["export const price = 1;"], "price.ts"));
+    await screen.findByText("price.ts");
+    expect(screen.queryByText(/Missing/)).toBeNull();
+    screen.getByRole("heading", { name: "Cart.tsx" });
+
+    await userEvent.click(generateButton());
+    expect(sent()).toEqual([
+      { name: "ui/Button.tsx", code: "export const Button = 1;" },
+      { name: "price.ts", code: "export const price = 1;" },
+    ]);
+  });
+
+  it("removes a file and says that it is missing", async () => {
+    render(<StudioPage />);
+    drop(cart(), button());
+    await userEvent.click(await screen.findByRole("button", { name: "Remove ui/Button.tsx" }));
+    screen.getByText("Missing Button and price. Drop the files to add them.");
+  });
+
+  it("replaces a file with its newer version", async () => {
+    render(<StudioPage />);
+    drop(cart(), button());
+    await screen.findByText("ui/Button.tsx");
+    drop(button("export const Button = 2;"));
+    await act(async () => {});
+    await userEvent.click(generateButton());
+    expect(sent()).toEqual([{ name: "ui/Button.tsx", code: "export const Button = 2;" }]);
+  });
+
+  it("opens an unrelated file and names the ones that are not used", async () => {
+    render(<StudioPage />);
+    drop(cart(), button(), new File(["export {}"], "extra.ts"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not added, because Cart.tsx does not use it: extra.ts.");
+    drop(new File(["export {}"], "other.ts"));
+    await screen.findByRole("heading", { name: "other.ts" });
+    expect(screen.queryByText("Also uses")).toBeNull();
+  });
+
+  it("downloads the files used by the one from GitHub, also through other files", async () => {
+    vi.mocked(api.fetchGithubFile).mockResolvedValue({ sourceName: "Cart.tsx", sourceCode: CART });
+    vi.mocked(api.fetchRelatedFiles).mockImplementation(async (_, paths) =>
+      paths.includes("ui/Button")
+        ? [{ name: "ui/Button.tsx", code: 'import "./Icon"' }]
+        : paths.includes("ui/Icon")
+          ? [{ name: "ui/Icon.tsx", code: "" }]
+          : [],
+    );
+    render(<StudioPage />);
+    await userEvent.click(screen.getByRole("button", { name: "From GitHub" }));
+    await userEvent.type(screen.getByLabelText(/Link to a file/), "https://github.com/a/b/blob/main/Cart.tsx{Enter}");
+    await screen.findByText("ui/Icon.tsx");
+    await screen.findByText("Missing price. Drop the file to add it.");
+    expect(vi.mocked(api.fetchRelatedFiles).mock.calls.map(([, paths]) => paths)).toEqual([["ui/Button", "price"], ["ui/Icon"]]);
+  });
+
+  it("keeps the opened file when the others cannot be downloaded", async () => {
+    vi.mocked(api.fetchGithubFile).mockResolvedValue({ sourceName: "Cart.tsx", sourceCode: CART });
+    vi.mocked(api.fetchRelatedFiles).mockRejectedValue(new Error());
+    render(<StudioPage />);
+    await userEvent.click(screen.getByRole("button", { name: "From GitHub" }));
+    await userEvent.type(screen.getByLabelText(/Link to a file/), "https://github.com/a/b/blob/main/Cart.tsx{Enter}");
+    await screen.findByText(/Could not reach the backend/);
+    screen.getByText("Missing Button and price. Drop the files to add them.");
+    expect(source().value).toBe(CART);
+  });
+
+  it("opens them with a saved run", async () => {
+    vi.mocked(api.getRun).mockResolvedValue({
+      ...RUN,
+      sourceCode: "class Basket { Price price; }",
+      otherFiles: [{ name: "Price.java", code: "class Price {}" }],
+    });
+    render(<StudioPage />);
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Basket\.java/ }));
+    await screen.findByText("Price.java");
   });
 });
 

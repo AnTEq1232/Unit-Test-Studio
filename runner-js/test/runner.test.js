@@ -11,8 +11,8 @@ import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 `;
 
-function run(sourceName, sourceCode, testCode, limit) {
-  return runTests({ sourceName, sourceCode, testCode: IMPORTS + testCode }, limit);
+function run(sourceName, sourceCode, testCode, limit, otherFiles) {
+  return runTests({ sourceName, sourceCode, otherFiles, testCode: IMPORTS + testCode }, limit);
 }
 
 async function outcomes(...args) {
@@ -61,6 +61,40 @@ describe("running tests", { concurrency: 2 }, () => {
         expect(screen.getByText("Hello")).toBeInTheDocument();
       });`);
     assert.deepEqual(result, { "says hello": PASSED });
+  });
+
+  it("runs a component that uses other files of its project", async () => {
+    const source = `import { Button } from "./ui/Button";
+      import { total } from "../lib/total.js";
+      import { currency } from "@/settings/currency";
+      export const Cart = () => <Button>{total([1, 2])} {currency}</Button>;`;
+    const result = await outcomes("Cart.tsx", source, `import { Cart } from "./Cart";
+      import { total } from "../lib/total";
+      vi.mock("../lib/total", { spy: true });
+      it("shows the total", () => {
+        render(<Cart />);
+        expect(screen.getByRole("button")).toHaveTextContent("3 zl");
+        expect(total).toHaveBeenCalledOnce();
+      });`, undefined, [
+      { name: "ui/Button.js", code: 'import { Icon } from "."; export const Button = ({ children }) => <button><Icon />{children}</button>;' },
+      { name: "ui/index.jsx", code: 'export const Icon = () => <i />; export { Button } from "./Button";' },
+      { name: "../lib/total.ts", code: "export const total = (items: number[]) => items.reduce((a, b) => a + b, 0);" },
+      { name: "../settings/currency.ts", code: 'export const currency = "zl";' },
+    ]);
+    assert.deepEqual(result, { "shows the total": PASSED });
+  });
+
+  it("names the other file with a problem", async () => {
+    const run1 = (code) => run("a.ts", 'import { b } from "./b"; export const a = b;', "", undefined, [{ name: "b.ts", code }]);
+    assert.match((await run1("export const b = ;")).detail, /^b\.ts, line 1: /);
+    assert.equal((await run1('import c from "./c"; export const b = c;')).detail, "./c");
+  });
+
+  it("does not write outside its folder", async () => {
+    await assert.rejects(run("a.ts", "", "", undefined, [{ name: "node_modules/react/x.js", code: "" }]));
+    const result = await outcomes("a.ts", 'import { x } from "../../../../x"; export const a = x;', `import { a } from "./a";
+      it("is one", () => expect(a).toBe(1));`, undefined, [{ name: "../../../../x.ts", code: "export const x = 1;" }]);
+    assert.deepEqual(result, { "is one": PASSED });
   });
 
   it("keeps an unusual file name inside its own folder", async () => {

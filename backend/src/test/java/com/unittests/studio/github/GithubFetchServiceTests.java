@@ -21,6 +21,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import com.unittests.studio.config.RestClientConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -221,6 +222,42 @@ class GithubFetchServiceTests {
 		githubAnswers(200, "\uFEFFclass Cart {}");
 
 		assertThat(service.fetch(LINK).sourceCode()).isEqualTo("class Cart {}");
+	}
+
+	@Test
+	void findsRelatedFilesByTheirImports() {
+		serves("ui/Button.tsx", "button");
+		serves("lib/index.ts", "lib");
+		serves("util.ts", "util");
+
+		assertThat(service.fetchRelated(LINK, List.of("ui/Button", "lib", "missing", "util.js", "Price.java", "../x")))
+			.containsExactly(new CodeFile("ui/Button.tsx", "button"), new CodeFile("lib/index.ts", "lib"),
+					new CodeFile("util.ts", "util"));
+		assertThat(requested).allSatisfy(uri -> assertThat(uri.toString())
+			.startsWith("https://raw.githubusercontent.com/owner/repo/main/"));
+	}
+
+	@Test
+	void relatedFileThatCannotBeUsedIsLeftOut() {
+		serves("Big.java", "a".repeat(15_001));
+
+		assertThat(service.fetchRelated(LINK, List.of("Big.java"))).isEmpty();
+	}
+
+	@Test
+	void githubLimitAlsoStopsRelatedFiles() {
+		server.createContext("/owner/repo/main/Price.java", exchange -> respond(exchange, 429, new byte[0]));
+
+		assertThatExceptionOfType(ApiException.class)
+			.isThrownBy(() -> service.fetchRelated(LINK, List.of("Price.java")))
+			.satisfies(ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+	}
+
+	private void serves(String path, String code) {
+		String address = "/owner/repo/main/" + path;
+		// The server also sends longer addresses here, such as index.tsx for index.ts
+		server.createContext(address, exchange -> respond(exchange,
+				exchange.getRequestURI().getPath().equals(address) ? 200 : 404, code.getBytes(StandardCharsets.UTF_8)));
 	}
 
 	private String assertFails(String link, HttpStatus status) {

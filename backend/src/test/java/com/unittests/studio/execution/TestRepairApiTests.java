@@ -80,13 +80,13 @@ class TestRepairApiTests {
 	@Test
 	void repairsTestsThatDoNotCompileOnlyOnce() throws Exception {
 		UUID id = executed(new NewExecution(ExecutionStatus.TEST_DOES_NOT_COMPILE, "line 1: ';' expected", List.of()));
-		given(ai.repair(eq("A.java"), eq("class A {}"), eq(FIRST), contains("line 1: ';' expected"),
+		given(ai.repair(eq("A.java"), eq("class A {}"), eq(List.of()), eq(FIRST), contains("line 1: ';' expected"),
 				eq(Framework.JAVA_JUNIT5)))
 			.willAnswer(call -> {
 				assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
 				return answer(REPAIRED);
 			});
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.PASSED));
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.PASSED));
 
 		for (int i = 0; i < 2; i++) {
 			repair(id, BROWSER).andExpect(status().isOk())
@@ -101,15 +101,15 @@ class TestRepairApiTests {
 				.andExpect(jsonPath("$.edgeCases[0].title").value("New"));
 		}
 
-		verify(ai, times(1)).repair(any(), any(), any(), any(), any());
+		verify(ai, times(1)).repair(any(), any(), any(), any(), any(), any());
 		assertThat(usedToday()).isEqualTo(1);
 	}
 
 	@Test
 	void repairsAnIncorrectTestAndLeavesAPossibleBug() throws Exception {
 		UUID id = executed(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
-		given(ai.repair(any(), any(), any(), contains("stub: Bad stubbing."), any())).willReturn(answer(REPAIRED));
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.PASSED));
+		given(ai.repair(any(), any(), any(), any(), contains("stub: Bad stubbing."), any())).willReturn(answer(REPAIRED));
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.PASSED));
 
 		repair(id, BROWSER).andExpect(jsonPath("$.repair").value("REPAIRED"))
 			.andExpect(jsonPath("$.execution.tests[0].outcome").value("FAILED"));
@@ -118,12 +118,12 @@ class TestRepairApiTests {
 	@Test
 	void rejectsARepairThatChangesATestWithAPossibleBug() throws Exception {
 		UUID id = executed(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
-		given(ai.repair(any(), any(), any(), any(), any()))
+		given(ai.repair(any(), any(), any(), any(), any(), any()))
 			.willReturn(answer(REPAIRED.replace("assertEquals(2", "assertEquals(1")));
 
 		assertKeepsTheFirstTests(id);
 
-		verify(runner, times(1)).run(any(), any(), any(), any());
+		verify(runner, times(1)).run(any(), any(), any(), any(), any());
 	}
 
 	@Test
@@ -134,9 +134,9 @@ class TestRepairApiTests {
 			.param(bug + "it('stub', () => { mock(1); });")
 			.update();
 		String repaired = bug + "it('stub', () => { mock(one); });";
-		given(ai.repair(any(), any(), any(), any(), eq(Framework.TS_VITEST)))
+		given(ai.repair(any(), any(), any(), any(), any(), eq(Framework.TS_VITEST)))
 			.willReturn(answer(repaired.replace("toBe(2)", "toBe(1)")), answer(repaired));
-		given(runner.run(Framework.TS_VITEST, "A.java", "class A {}", repaired))
+		given(runner.run(Framework.TS_VITEST, "A.java", "class A {}", List.of(), repaired))
 			.willReturn(completed(TestOutcome.FAILED, TestOutcome.PASSED));
 
 		repair(id, BROWSER).andExpect(jsonPath("$.repair").value("FAILED"));
@@ -148,8 +148,8 @@ class TestRepairApiTests {
 	@Test
 	void rejectsARepairThatHidesAPossibleBug() throws Exception {
 		UUID id = executed(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
-		given(ai.repair(any(), any(), any(), any(), any())).willReturn(answer(REPAIRED));
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", REPAIRED)).willReturn(completed(TestOutcome.PASSED, TestOutcome.PASSED));
+		given(ai.repair(any(), any(), any(), any(), any(), any())).willReturn(answer(REPAIRED));
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), REPAIRED)).willReturn(completed(TestOutcome.PASSED, TestOutcome.PASSED));
 
 		assertKeepsTheFirstTests(id);
 	}
@@ -157,8 +157,8 @@ class TestRepairApiTests {
 	@Test
 	void rejectsARepairThatDoesNotHelp() throws Exception {
 		UUID id = executed(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
-		given(ai.repair(any(), any(), any(), any(), any())).willReturn(answer(REPAIRED));
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
+		given(ai.repair(any(), any(), any(), any(), any(), any())).willReturn(answer(REPAIRED));
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), REPAIRED)).willReturn(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
 
 		assertKeepsTheFirstTests(id);
 	}
@@ -166,7 +166,7 @@ class TestRepairApiTests {
 	@Test
 	void keepsTheFirstTestsWhenGeminiFails() throws Exception {
 		UUID id = executed(completed(TestOutcome.FAILED, TestOutcome.BROKEN));
-		given(ai.repair(any(), any(), any(), any(), any()))
+		given(ai.repair(any(), any(), any(), any(), any(), any()))
 			.willThrow(new ApiException(HttpStatus.BAD_GATEWAY, "Unreadable."));
 
 		assertKeepsTheFirstTests(id);
@@ -219,7 +219,7 @@ class TestRepairApiTests {
 
 	private UUID executed(NewExecution result) throws Exception {
 		UUID id = insertRun();
-		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", FIRST)).willReturn(result);
+		given(runner.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), FIRST)).willReturn(result);
 		send(id, "execution", BROWSER).andExpect(status().isOk());
 		return id;
 	}

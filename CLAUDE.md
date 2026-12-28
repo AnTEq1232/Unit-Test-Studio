@@ -17,9 +17,10 @@ Everything in this file has been agreed with the owner. Agree any change with th
 
 **Next steps**, agreed in December 2026, one pull request each:
 1. Explanations and comments for every test (done).
-2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database (done). A test that fails because of the pasted code stays red and is shown as a possible bug. A file that needs other classes of its project is marked as not run.
+2. Running the generated Java tests in a separate container without internet access, the Gemini key or the database (done). A test that fails because of the pasted code stays red and is shown as a possible bug. Code that needs a missing class or library is marked as not run.
 3. One attempt by the model to repair a badly written test, for example one that does not compile. A test is never changed only to make it pass (done).
 4. Running the generated React, TypeScript and JavaScript tests in a second container of the same kind (done).
+5. Tests that expect what the code is meant to do, and support for files that use other files of their project (section 15) (done).
 
 Tests run by themselves after generating: no new buttons and no accounts.
 
@@ -39,7 +40,8 @@ Tests run by themselves after generating: no new buttons and no accounts.
 ## 2. MVP scope
 
 In scope:
-- Pasting code into Monaco Editor (side-by-side view) or fetching a single file from a public GitHub repository.
+- Pasting code into Monaco Editor (side-by-side view) or fetching a file from a public GitHub repository. Only one file is tested at a time.
+- Adding the files that the tested one uses, from the same repository or dropped (section 15).
 - Choosing a framework: `JAVA_JUNIT5` (JUnit 5 + Mockito) or `TS_VITEST` (Vitest + React Testing Library).
 - Generating tests and edge cases with the Gemini API, with the response in an enforced JSON schema. Every test has a comment in the code and one entry that says what it checks and when it fails.
 - Running the generated tests by themselves, right after generating (section 14).
@@ -81,7 +83,7 @@ unit-test-studio/
 │   ├── Dockerfile
 │   ├── pom.xml
 │   └── src/main/
-│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql, V3__run_tests.sql, V4__repair_tests.sql
+│       ├── resources/db/migration/   # V1__init.sql, V2__explain_tests.sql, V3__run_tests.sql, V4__repair_tests.sql, V5__other_files.sql
 │       └── java/com/unittests/studio/
 │           ├── config/       # SecurityConfig, SchedulingConfig, RestClientConfig, RateLimitConfig, RateLimitFilter
 │           ├── browser/      # BrowserIdentity: browser identifier (cookie)
@@ -89,12 +91,12 @@ unit-test-studio/
 │           ├── execution/    # TestExecutionController, TestExecutionService, TestRepairService, JavaMethods, TypeScriptTests, TestRunnerClient, SocketTestRunnerClient
 │           ├── github/       # GithubController, GithubFetchService, GithubFileUrl
 │           ├── ai/           # AiTestGeneratorClient, GeminiTestGeneratorService, TestPromptBuilder, AiResultDto
-│           ├── history/      # TestRun, NewTestRun, EdgeCase, NewExecution, TestResult, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
-│           └── common/       # GlobalExceptionHandler, ApiError, ApiException
+│           ├── history/      # TestRun, NewTestRun, EdgeCase, OtherFile, NewExecution, TestResult, TestRunRepository, HistoryService, HistoryController, HistoryRetentionJob
+│           └── common/       # GlobalExceptionHandler, ApiError, ApiException, CodeFile
 ├── runner/                   # its own Maven project, built with the wrapper from backend/
 │   ├── Dockerfile
 │   ├── pom.xml
-│   └── src/main/java/com/unittests/runner/   # RunnerServer, JavaTestRunner, TestProcess, JavaCompilation
+│   └── src/main/java/com/unittests/runner/   # RunnerServer, JavaTestRunner, TestProcess, JavaCompilation, RequestFile
 ├── runner-js/                # its own npm project
 │   ├── Dockerfile
 │   ├── package.json
@@ -106,8 +108,8 @@ unit-test-studio/
     ├── package.json
     └── src/
         ├── api/              # Axios client and DTO types
-        ├── components/       # Topbar, SourcePanel, GithubImportBar, CodeEditor, ResultPanel, EdgeCasesList, ResultMark, HistorySidebar, Button
-        ├── lib/              # file names and limits, finding a test in the code, describing results, sample files, theme, file drop
+        ├── components/       # Topbar, SourcePanel, GithubImportBar, OtherFiles, CodeEditor, ResultPanel, EdgeCasesList, ResultMark, HistorySidebar, Button
+        ├── lib/              # file names and limits, finding the other files, finding a test in the code, describing results, sample files, theme, file drop
         ├── pages/StudioPage.tsx
         ├── test/             # test setup and the stand-in for Monaco
         └── App.tsx
@@ -120,6 +122,7 @@ unit-test-studio/
 - `test_runs` also has `execution_status` VARCHAR NULL (`COMPLETED`, `NEEDS_OTHER_CODE`, `CODE_DOES_NOT_COMPILE`, `TEST_DOES_NOT_COMPILE`, `NO_TESTS`, `TIMED_OUT`, `CRASHED`) and `execution_detail` TEXT NULL, from `V3__run_tests.sql`. They are empty when the tests have not been run.
 - `test_runs` also has `repair_status` VARCHAR NULL (`STARTED`, `REPAIRED`, `FAILED`), from `V4__repair_tests.sql`. The API adds `POSSIBLE`, which is not saved.
 - `test_results`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `test_name` VARCHAR, `outcome` VARCHAR (`PASSED`, `FAILED`, `BROKEN`), `message` TEXT NULL. `BROKEN` is a test that is written incorrectly.
+- `other_files`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `name` VARCHAR, `code` TEXT, from `V5__other_files.sql`. The name is a path relative to the folder of the tested file, and is unique within a run.
 - `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
 
 Do not edit a migration that has already run. Add schema changes as `V2__...`, `V3__...`.
@@ -129,7 +132,8 @@ Do not edit a migration that has already run. Add schema changes as `V2__...`, `
 | Endpoint | Behaviour |
 |---|---|
 | `POST /api/github/fetch` | Takes `{ url }`, returns `{ sourceName, sourceCode }` |
-| `POST /api/tests/generate` | Takes `{ sourceCode, sourceName, sourceUrl, framework }`, saves and returns the run with its `edgeCases` |
+| `POST /api/github/related` | Takes `{ url, paths }`, with paths relative to the linked file, returns the files that exist as `[{ name, code }]` |
+| `POST /api/tests/generate` | Takes `{ sourceCode, sourceName, sourceUrl, framework, otherFiles }`, with `otherFiles` as `[{ name, code }]` (optional), saves and returns the run with its `edgeCases` |
 | `GET /api/tests/history` | This browser's latest runs, without the full code |
 | `GET /api/tests/history/{id}` | Run details |
 | `POST /api/tests/history/{id}/execution` | Runs the saved tests once and returns the run with its `execution`. Later calls return the saved result |
@@ -154,10 +158,11 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 ## 8. Limits
 
 - `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
+- Other files: at most 10, each with the same limit as `sourceCode`, and 60,000 characters altogether with it (`TestGenerationRequest`, `lib/projectFiles.ts`).
 - A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
 - Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
 - The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
-- `POST /api/github/fetch`: 20 per minute, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
+- `POST /api/github/fetch` and `POST /api/github/related`: 20 per minute each, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
 - A repair uses one generation of the daily limit, but not of the minute limit, because there is at most one for every generation. nginx waits 400 seconds for it, and the interface 390.
 - Running tests: 20 seconds with compiling, one run at a time in each runner. The backend waits at most 60 seconds, and the interface 75.
 - Exceeding an application limit, or a `429` from Gemini, returns `429` with a message saying when to try again, if that is known.
@@ -186,7 +191,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - Only `https`, the default port, no credentials in the URL, and an exact host comparison: `github.com` or `raw.githubusercontent.com`.
 - Convert a `github.com/.../blob/...` link to a `raw.githubusercontent.com` address. Reject other `github.com` paths.
 - Redirects disabled, connect and read timeouts of 5 s, size limit enforced while downloading. The read timeout covers the whole download.
-- `GithubFileUrl` checks the link and builds the address to download from scratch. Query parameters and fragments are dropped.
+- `GithubFileUrl` checks the link and builds the address to download from scratch. `resolve` finds other files only in the same repository and branch, and checks them in the same way. Query parameters and fragments are dropped.
 - Files that are not valid UTF-8 text are rejected, never silently changed.
 - Extensions: `.java`, `.ts`, `.tsx`, `.js`, `.jsx`.
 
@@ -249,3 +254,13 @@ Agreed in December 2026. Pasted code and generated tests are untrusted, so only 
 - `runner-js` runs the tests in a thread of one process (`pool: "threads"`), so stopping that process leaves nothing behind.
 - Tests that do not compile, are missing, or are `BROKEN` get one repair by Gemini, agreed in December 2026. `TestRepairService` accepts it only when there are fewer problems and every test that passed or failed before has the same code (without spaces and comments) and the same result. Otherwise the first tests stay. When the first tests did not compile, there is no earlier result to compare, so only the instructions tell the model not to change expected values.
 - `RUNNER_SOCKET` and `JS_RUNNER_SOCKET` are set only in Compose. Without it, the endpoint answers `503` and the interface says that the tests were not run. The rest works as usual.
+
+## 15. Files that use other files
+
+Agreed in December 2026. Only the main file is tested. The others help Gemini and are there when the tests run.
+
+- `lib/projectFiles.ts` finds the needed files from the text of the code: relative, `@/` and `~/` imports in TypeScript and JavaScript, and imports of the same project and names from the same package in Java. A Java name that may come from a library (`import java.util.*`) is looked for on GitHub, but not reported as missing.
+- The row "Also uses" lists the files and names the missing ones before generating, so that no generation is wasted. It does not block generating. Files that the code no longer uses are neither shown nor sent.
+- A dropped file has no folder, so it gets the path from the import. A dropped `index` file is used only when one import is left without a file.
+- The names are untrusted paths. `CodeFile` allows `..` only at the beginning and never `node_modules`, and `runner-js` checks again that no file leaves its folder.
+- Libraries other than those in the runners still mean `NEEDS_OTHER_CODE`.

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { parseAst, parseSync, transformWithOxc } from "vite";
+import { findFile } from "./names.js";
 import { notRun } from "./runner.js";
 
 /** Files that Vite projects import next to the code. They do not matter to the tests, so they are replaced. */
@@ -19,29 +20,40 @@ export function toJavaScript(code, file) {
 
 /**
  * Checks the pasted code first and the test after it, so it is known which of them has a problem.
- * Types are removed and not checked. Returns null, or the reason why the tests cannot run.
+ * The first file is the tested one. Types are removed and not checked. Returns null, or the reason
+ * why the tests cannot run.
  */
-export async function check(source, sourceCode, test, testCode) {
-  const code = await read(sourceCode, source);
-  if (code.problem) return notRun("CODE_DOES_NOT_COMPILE", code.problem);
-  const missing = code.imports.map(({ from }) => from).filter((from) => !isAvailable(from));
-  if (missing.length > 0) {
-    return notRun("NEEDS_OTHER_CODE", [...new Set(missing)].slice(0, MAX_NAMES).join(", "));
+export async function check(files, test) {
+  const names = files.map(({ name }) => name);
+  const [source] = names;
+  const contents = new Map();
+  for (const { name, code } of files) {
+    const content = await read(code, name);
+    if (content.problem) {
+      const where = name === source ? "" : `${path.posix.basename(name)}, `;
+      return notRun("CODE_DOES_NOT_COMPILE", where + content.problem);
+    }
+    contents.set(name, content);
   }
-  const isCommonJs = /\bexports\b/.test(sourceCode);
-  if (code.exports?.size === 0 && !isCommonJs) return notRun("NEEDS_OTHER_CODE", "an export");
+  const missing = new Set();
+  for (const [name, { imports }] of contents) {
+    for (const { from } of imports) {
+      if (!findFile(names, name, from) && !isAvailable(from)) missing.add(from);
+    }
+  }
+  if (missing.size > 0) return notRun("NEEDS_OTHER_CODE", [...missing].slice(0, MAX_NAMES).join(", "));
+  if (contents.get(source).exports?.size === 0) return notRun("NEEDS_OTHER_CODE", "an export");
 
-  const tests = await read(testCode, test);
+  const tests = await read(test.code, test.name);
   if (tests.problem) return notRun("TEST_DOES_NOT_COMPILE", tests.problem);
-  for (const { from, names } of tests.imports) {
-    if (isSource(from, source)) {
-      const unknown = isCommonJs || !code.exports ? undefined : names.find((name) => !code.exports.has(name));
-      if (unknown) {
-        const what = unknown === "default" ? "a default export" : `an export named ${unknown}`;
-        return notRun("TEST_DOES_NOT_COMPILE", `${source} does not have ${what}`);
-      }
-    } else if (!isAvailable(from)) {
-      return notRun("TEST_DOES_NOT_COMPILE", `${from} is not available`);
+  for (const { from, names: imported } of tests.imports) {
+    const file = findFile(names, test.name, from);
+    if (!file && !isAvailable(from)) return notRun("TEST_DOES_NOT_COMPILE", `${from} is not available`);
+    const exports = file && contents.get(file).exports;
+    const unknown = exports && imported.find((name) => !exports.has(name));
+    if (unknown) {
+      const what = unknown === "default" ? "a default export" : `an export named ${unknown}`;
+      return notRun("TEST_DOES_NOT_COMPILE", `${path.posix.basename(file)} does not have ${what}`);
     }
   }
   return null;
@@ -61,7 +73,7 @@ async function read(code, file) {
   } catch (error) {
     return { problem: String(error?.message).split("\n")[0] };
   }
-  return { imports: importsOf(program), exports: exportsOf(program) };
+  return { imports: importsOf(program), exports: /\bexports\b/.test(code) ? null : exportsOf(program) };
 }
 
 function importsOf(program) {
@@ -81,7 +93,7 @@ function importsOf(program) {
   return imports;
 }
 
-/** Returns null when the names cannot be known without running the code. */
+/** Returns null when the names cannot be known without running the code. The older CommonJS way is one such case. */
 function exportsOf(program) {
   const names = new Set();
   for (const node of program.body) {
@@ -102,21 +114,10 @@ function nameOf(node) {
   return node.name ?? node.value;
 }
 
-function isSource(from, source) {
-  if (!from.startsWith("./")) return false;
-  const name = from.slice(2);
-  // TypeScript projects may import Price.ts as ./Price.js
-  return name === source || withoutEnding(source) === name || withoutEnding(source) === withoutEnding(name);
-}
-
-function withoutEnding(name) {
-  return name.replace(/\.[jt]sx?$/i, "");
-}
-
 /** Only the libraries of the runner and Node.js itself are available. */
 function isAvailable(from) {
   if (ASSET.test(from)) return true;
-  if (/^[./]/.test(from)) return false;
+  if (/^([./]|[@~]\/)/.test(from)) return false;
   try {
     return /^(file|node):/.test(import.meta.resolve(from));
   } catch {

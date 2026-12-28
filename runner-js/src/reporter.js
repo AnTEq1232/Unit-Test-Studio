@@ -8,14 +8,14 @@ const MAX_TESTS = 200;
 /** Collects the results from Vitest. */
 export class ResultReporter {
   result = notRun("CRASHED");
-  #source;
+  #files;
   #test;
   #names;
 
-  constructor({ source, test, testCode }) {
-    this.#source = source;
-    this.#test = test;
-    this.#names = writtenNames(testCode, test);
+  constructor({ names, test }) {
+    this.#files = names;
+    this.#test = test.name;
+    this.#names = writtenNames(test.code, test.name);
   }
 
   onTestRunEnd(modules) {
@@ -29,7 +29,7 @@ export class ResultReporter {
     if (loadError && tests.length === 0) {
       const text = firstParagraph(loadError.message);
       if (/^No test (suite )?found/i.test(text)) return notRun("NO_TESTS");
-      const inSource = topFrame(loadError).includes(`/${this.#source}:`);
+      const inSource = this.#files.some((name) => topFrame(loadError).includes(`/${name}:`));
       return notRun(inSource ? "CODE_DOES_NOT_COMPILE" : "TEST_DOES_NOT_COMPILE", shorten(text));
     }
 
