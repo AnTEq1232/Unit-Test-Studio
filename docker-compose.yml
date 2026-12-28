@@ -1,5 +1,26 @@
 name: unit-test-studio
 
+# Shared by both containers that run generated tests. The code is untrusted, so they have no network,
+# no settings and no secrets, and the backend reaches them only through socket files.
+x-runner: &runner
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 640m
+  cpus: 2
+  pids_limit: 256
+  tmpfs:
+    - /tmp:size=64m
+  # The tests can break the container, but only until the next start
+  restart: on-failure
+  healthcheck:
+    test: ["CMD", "test", "-S", "/run/studio/runner.sock"]
+    start_period: 30s
+    start_interval: 1s
+    interval: 30s
+    timeout: 3s
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -18,32 +39,23 @@ services:
       timeout: 3s
       retries: 10
 
-  # Compiles and runs the generated tests. The code is untrusted, so this container has no network,
-  # no settings and no secrets, and the backend reaches it only through a socket file.
+  # Compiles and runs the generated Java tests
   runner:
+    <<: *runner
     build:
       context: ./runner
       additional_contexts:
         backend: ./backend
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 640m
-    cpus: 2
-    pids_limit: 256
-    tmpfs:
-      - /tmp:size=64m
     volumes:
       - runner_socket:/run/studio
-    # The tests can break this container, but only until the next start
-    restart: on-failure
-    healthcheck:
-      test: ["CMD", "test", "-S", "/run/studio/runner.sock"]
-      start_period: 30s
-      start_interval: 1s
-      interval: 30s
-      timeout: 3s
+
+  # Runs the generated React, TypeScript and JavaScript tests. It has its own volume, so that tests
+  # from one container cannot reach the other one.
+  runner-js:
+    <<: *runner
+    build: ./runner-js
+    volumes:
+      - runner_js_socket:/run/studio
 
   backend:
     build: ./backend
@@ -61,11 +73,15 @@ services:
       # Reachable only inside the Docker network, because no port is published
       SERVER_ADDRESS: 0.0.0.0
       RUNNER_SOCKET: /run/studio/runner.sock
+      JS_RUNNER_SOCKET: /run/studio-js/runner.sock
     volumes:
       - runner_socket:/run/studio:ro
+      - runner_js_socket:/run/studio-js:ro
     depends_on:
-      # Also makes the runner the first to use the volume, so its folder belongs to the right user
+      # Also makes the runners the first to use the volumes, so the folders belong to the right users
       runner:
+        condition: service_healthy
+      runner-js:
         condition: service_healthy
       postgres:
         condition: service_healthy
@@ -106,3 +122,4 @@ secrets:
 volumes:
   postgres_data:
   runner_socket:
+  runner_js_socket:

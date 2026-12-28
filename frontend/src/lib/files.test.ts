@@ -41,6 +41,7 @@ describe("testFileName", () => {
     ["Basket.java", "JAVA_JUNIT5", "", "BasketTest.java"],
     ["price.ts", "TS_VITEST", "", "price.test.ts"],
     ["price.js", "TS_VITEST", "", "price.test.ts"],
+    ["Card.js", "TS_VITEST", 'import { render } from "@testing-library/react";', "Card.test.tsx"],
     ["Card.tsx", "TS_VITEST", "", "Card.test.tsx"],
     ["Card.jsx", "TS_VITEST", "", "Card.test.tsx"],
   ] as const)("names the tests of %s", (sourceName, framework, generatedTestCode, expected) => {

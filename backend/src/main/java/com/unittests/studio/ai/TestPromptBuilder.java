@@ -43,7 +43,9 @@ class TestPromptBuilder {
 
 	private static final String TYPESCRIPT = """
 			Use TypeScript and Vitest, and import the functions you use from "vitest".
-			For React components, also use React Testing Library.
+			For React components, also use React Testing Library with @testing-library/user-event, and import
+			afterEach and cleanup to call afterEach(cleanup).
+			Use a matcher such as toBeInTheDocument only after importing "@testing-library/jest-dom/vitest".
 			testName is the first argument of it or test, without the quotes.
 			Import the tested code from the same folder, by its file name without the extension.
 			""";

@@ -11,6 +11,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.history.Framework;
 import com.unittests.studio.history.NewExecution;
 import com.unittests.studio.history.NewExecution.NewTestResult;
 import org.slf4j.Logger;
@@ -23,8 +24,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Talks to the runner container through a socket file on a shared volume, because that container has
- * no network. Its answers are checked like any other input: the tests run there could forge them.
+ * Talks to the runner containers through socket files on shared volumes, because those containers have
+ * no network. Their answers are checked like any other input: the tests run there could forge them.
  */
 @Component
 class SocketTestRunnerClient implements TestRunnerClient {
@@ -40,29 +41,32 @@ class SocketTestRunnerClient implements TestRunnerClient {
 
 	private static final int MAX_TEXT = 500;
 
-	private final String socket;
+	private final Map<Framework, String> sockets;
 
 	private final JsonMapper json;
 
 	private final Duration timeout;
 
 	@Autowired
-	SocketTestRunnerClient(@Value("${studio.runner.socket}") String socket, JsonMapper json) {
-		this(socket, json, TIMEOUT);
+	SocketTestRunnerClient(@Value("${studio.runner.java-socket}") String javaSocket,
+			@Value("${studio.runner.js-socket}") String jsSocket, JsonMapper json) {
+		this(Map.of(Framework.JAVA_JUNIT5, javaSocket, Framework.TS_VITEST, jsSocket), json, TIMEOUT);
 	}
 
-	SocketTestRunnerClient(String socket, JsonMapper json, Duration timeout) {
-		this.socket = socket;
+	SocketTestRunnerClient(Map<Framework, String> sockets, JsonMapper json, Duration timeout) {
+		this.sockets = sockets;
 		this.json = json;
 		this.timeout = timeout;
 	}
 
 	@Override
-	public NewExecution run(String sourceCode, String testCode) {
+	public NewExecution run(Framework framework, String sourceName, String sourceCode, String testCode) {
+		String socket = sockets.get(framework);
 		if (socket.isBlank()) {
 			throw unavailable("Tests are run only when the whole application is started with Docker Compose.");
 		}
-		byte[] answer = exchange(json.writeValueAsBytes(Map.of("sourceCode", sourceCode, "testCode", testCode)));
+		byte[] answer = exchange(socket, json.writeValueAsBytes(
+				Map.of("sourceName", sourceName, "sourceCode", sourceCode, "testCode", testCode)));
 		NewExecution execution = null;
 		try {
 			execution = json.readValue(answer, NewExecution.class);
@@ -77,7 +81,7 @@ class SocketTestRunnerClient implements TestRunnerClient {
 		return execution;
 	}
 
-	private byte[] exchange(byte[] request) {
+	private byte[] exchange(String socket, byte[] request) {
 		try (SocketChannel channel = SocketChannel.open(UnixDomainSocketAddress.of(socket))) {
 			// Such a socket has no timeout of its own. Closing it ends the waiting.
 			CompletableFuture<Void> alarm = CompletableFuture.runAsync(() -> close(channel),

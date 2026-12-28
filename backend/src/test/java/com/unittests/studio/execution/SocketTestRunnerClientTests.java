@@ -13,10 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.unittests.studio.common.ApiException;
 import com.unittests.studio.history.ExecutionStatus;
+import com.unittests.studio.history.Framework;
 import com.unittests.studio.history.NewExecution;
 import com.unittests.studio.history.NewExecution.NewTestResult;
 import com.unittests.studio.history.TestOutcome;
@@ -58,12 +60,23 @@ class SocketTestRunnerClientTests {
 				{"status": "COMPLETED", "detail": null,
 				 "tests": [{"testName": "adds", "outcome": "FAILED", "message": "Expected 2, but got 1."}]}""");
 
-		NewExecution result = client().run("class A {}", "class ATest {}");
+		NewExecution result = client().run(Framework.JAVA_JUNIT5, "A.java", "class A {}", "class ATest {}");
 
 		assertThat(result).isEqualTo(new NewExecution(ExecutionStatus.COMPLETED, null,
 				List.of(new NewTestResult("adds", TestOutcome.FAILED, "Expected 2, but got 1."))));
 		assertThat(json.readTree(request.join()))
-			.isEqualTo(json.readTree("{\"sourceCode\": \"class A {}\", \"testCode\": \"class ATest {}\"}"));
+			.isEqualTo(json.readTree("""
+					{"sourceName": "A.java", "sourceCode": "class A {}", "testCode": "class ATest {}"}"""));
+	}
+
+	@Test
+	void sendsTypeScriptToItsOwnRunner() {
+		runnerAnswers("{\"status\": \"NO_TESTS\", \"tests\": []}");
+
+		NewExecution result = new SocketTestRunnerClient("", socket.toString(), json).run(Framework.TS_VITEST, "a.ts", "",
+				"");
+
+		assertThat(result.status()).isEqualTo(ExecutionStatus.NO_TESTS);
 	}
 
 	/** The tests share the container with the runner, so its answer may be forged. */
@@ -81,26 +94,27 @@ class SocketTestRunnerClientTests {
 
 	@Test
 	void silentRunnerIsAnError() {
-		assertUnavailable(new SocketTestRunnerClient(socket.toString(), json, Duration.ofMillis(300)));
+		assertUnavailable(new SocketTestRunnerClient(Map.of(Framework.JAVA_JUNIT5, socket.toString()), json,
+				Duration.ofMillis(300)));
 	}
 
 	@Test
 	void missingRunnerIsAnError() {
-		assertUnavailable(new SocketTestRunnerClient(folder.resolve("other.sock").toString(), json));
+		assertUnavailable(new SocketTestRunnerClient(folder.resolve("other.sock").toString(), socket.toString(), json));
 	}
 
 	@Test
 	void withoutDockerComposeSaysWhyTestsAreNotRun() {
-		assertThat(assertUnavailable(new SocketTestRunnerClient("", json))).contains("Docker Compose");
+		assertThat(assertUnavailable(new SocketTestRunnerClient("", socket.toString(), json))).contains("Docker Compose");
 	}
 
 	private SocketTestRunnerClient client() {
-		return new SocketTestRunnerClient(socket.toString(), json);
+		return new SocketTestRunnerClient(socket.toString(), "", json);
 	}
 
 	private static String assertUnavailable(SocketTestRunnerClient client) {
 		String[] message = new String[1];
-		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> client.run("class A {}", "class ATest {}"))
+		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> client.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", "class ATest {}"))
 			.satisfies(ex -> {
 				assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 				message[0] = ex.getMessage();
