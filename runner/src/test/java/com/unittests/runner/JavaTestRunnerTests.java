@@ -3,7 +3,9 @@ package com.unittests.runner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.List;
 
+import com.unittests.runner.RunRequest.OtherFile;
 import com.unittests.runner.RunResult.Outcome;
 import com.unittests.runner.RunResult.Status;
 import com.unittests.runner.RunResult.TestResult;
@@ -159,6 +161,29 @@ class JavaTestRunnerTests {
 	}
 
 	@Test
+	void usesOtherFilesOfTheProject() throws Exception {
+		String basket = """
+				package shop;
+				import shop.money.Price;
+				class Basket { int total(Item item) { return item.price().cents(); } Price none; }
+				""";
+		OtherFile item = new OtherFile("Item.java", "package shop; record Item(shop.money.Price price) {}");
+		String test = IMPORTS + """
+				class BasketTest {
+				    @Test void total() { assertEquals(3, new Basket().total(new Item(new shop.money.Price(3)))); }
+				}
+				""";
+
+		assertThat(runner.run(new RunRequest(basket, List.of(item,
+				new OtherFile("money/Price.java", "package shop.money; public record Price(int cents) {}")), test)))
+			.isEqualTo(new RunResult(Status.COMPLETED, null, List.of(new TestResult("total", Outcome.PASSED, null))));
+		assertThat(runner.run(new RunRequest(basket, List.of(item,
+				new OtherFile("money/Price.java", "package shop.money;\npublic record Price(int cents) {")), test)))
+			.isEqualTo(RunResult.notRun(Status.CODE_DOES_NOT_COMPILE,
+					"Price.java, line 2: reached end of file while parsing"));
+	}
+
+	@Test
 	void missingLibraryIsAlsoMissingCode() throws Exception {
 		RunResult result = run("package shop; import org.springframework.stereotype.*; class Basket {}",
 				"class BasketTest {}");
@@ -190,7 +215,7 @@ class JavaTestRunnerTests {
 	void endlessLoopIsStopped() throws Exception {
 		JavaTestRunner impatient = new JavaTestRunner(Duration.ofSeconds(4));
 
-		RunResult result = impatient.run(new RunRequest("class A { void loop() { while (true) { } } }",
+		RunResult result = impatient.run(new RunRequest("class A { void loop() { while (true) { } } }", List.of(),
 				"import org.junit.jupiter.api.Test; class ATest { @Test void loops() { new A().loop(); } }"));
 
 		assertThat(result.status()).isEqualTo(Status.TIMED_OUT);
@@ -209,7 +234,7 @@ class JavaTestRunnerTests {
 	}
 
 	private RunResult run(String code, String test, boolean inPackage) throws Exception {
-		return runner.run(new RunRequest(code, (inPackage ? IMPORTS : IMPORTS.replace("package shop;", "")) + test));
+		return runner.run(new RunRequest(code, List.of(), (inPackage ? IMPORTS : IMPORTS.replace("package shop;", "")) + test));
 	}
 
 }

@@ -28,10 +28,10 @@ final class JavaTestRunner {
 		Path folder = Files.createTempDirectory("run");
 		try {
 			Path classes = Files.createDirectory(folder.resolve("classes"));
-			Path source = Files.writeString(folder.resolve("source"), request.sourceCode());
-			Path test = Files.writeString(folder.resolve("test"), request.testCode());
+			Path input = folder.resolve("request");
+			RequestFile.write(input, request);
 			Path result = folder.resolve("result");
-			Process process = new ProcessBuilder(command(source, test, classes, result)).directory(folder.toFile())
+			Process process = new ProcessBuilder(command(input, classes, result)).directory(folder.toFile())
 				.redirectErrorStream(true)
 				.redirectOutput(ProcessBuilder.Redirect.DISCARD)
 				.start();
@@ -61,7 +61,7 @@ final class JavaTestRunner {
 		}
 	}
 
-	private static List<String> command(Path source, Path test, Path classes, Path result) {
+	private static List<String> command(Path input, Path classes, Path result) {
 		String libraries = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
 			.filter(path -> !Path.of(path).getFileName().toString().startsWith("jackson"))
 			.collect(Collectors.joining(File.pathSeparator));
@@ -73,7 +73,7 @@ final class JavaTestRunner {
 				"-XX:TieredStopAtLevel=1", "-Xshare:auto", "-Djava.awt.headless=true",
 				// Mockito needs this to replace final classes
 				"-javaagent:" + mockito, "-cp", classes + File.pathSeparator + libraries, TestProcess.class.getName(),
-				source.toString(), test.toString(), classes.toString(), result.toString());
+				input.toString(), classes.toString(), result.toString());
 	}
 
 	private static void stop(Process process) throws InterruptedException {

@@ -86,6 +86,23 @@ class GithubFileUrlTests {
 			.satisfies(ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "Vat.java, owner/repo/main/src/shop/Vat.java", "tax/Vat.java, owner/repo/main/src/shop/tax/Vat.java",
+			"../../Vat.java, owner/repo/main/Vat.java", "a%2e%2eb.java, owner/repo/main/src/shop/a%252e%252eb.java",
+			"a?b#c.java, owner/repo/main/src/shop/a%3Fb%23c.java", "@evil.com/a.java, owner/repo/main/src/shop/@evil.com/a.java" })
+	void findsNeighbouringFiles(String path, String address) {
+		assertThat(GithubFileUrl.parse("https://github.com/owner/repo/blob/main/src/shop/Cart.java").resolve(path).rawUri())
+			.hasToString("https://raw.githubusercontent.com/" + address);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "../Vat.java", "../../../other/repo/Vat.java", "", "/Vat.java", "./Vat.java", "a\\b.java", "Vat.py" })
+	void neighbouringFilesMustStayInTheRepository(String path) {
+		GithubFileUrl file = GithubFileUrl.parse("https://github.com/owner/repo/blob/main/Cart.java");
+
+		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> file.resolve(path));
+	}
+
 	private static void assertRejected(String url, String message) {
 		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> GithubFileUrl.parse(url))
 			.withMessage(message)

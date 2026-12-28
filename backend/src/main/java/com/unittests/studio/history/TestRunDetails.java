@@ -5,9 +5,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import com.unittests.studio.common.CodeFile;
+
 /** A whole run as returned by the API. The browser hash is deliberately left out. */
 public record TestRunDetails(UUID id, String sourceName, String sourceUrl, Framework framework, String sourceCode,
-		String generatedTestCode, String modelUsed, Integer tokensUsed, Instant createdAt,
+		List<CodeFile> otherFiles, String generatedTestCode, String modelUsed, Integer tokensUsed, Instant createdAt,
 		List<EdgeCaseDetails> edgeCases, ExecutionDetails execution, RepairStatus repair) {
 
 	/** The test name and the reason to fail are null in runs saved before they existed. */
@@ -34,8 +36,13 @@ public record TestRunDetails(UUID id, String sourceName, String sourceUrl, Frame
 			.map(edge -> new EdgeCaseDetails(edge.getId(), edge.getTitle(), edge.getCategory(), edge.getDescription(),
 					edge.getTestName(), edge.getFailsIf()))
 			.toList();
+		List<CodeFile> otherFiles = run.getOtherFiles()
+			.stream()
+			.sorted(Comparator.comparing(OtherFile::getName))
+			.map(OtherFile::toCodeFile)
+			.toList();
 		return new TestRunDetails(run.getId(), run.getSourceName(), run.getSourceUrl(), run.getFramework(),
-				run.getSourceCode(), run.getGeneratedTestCode(), run.getModelUsed(), run.getTokensUsed(),
+				run.getSourceCode(), otherFiles, run.getGeneratedTestCode(), run.getModelUsed(), run.getTokensUsed(),
 				run.getCreatedAt(), edgeCases, execution(run), repair(run));
 	}
 

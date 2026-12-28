@@ -75,7 +75,7 @@ interface TestRunRepository extends Repository<TestRun, UUID> {
 
 	void flush();
 
-	/** Returns the number of deleted runs. The database removes their edge cases (ON DELETE CASCADE). */
+	/** Returns the number of deleted runs. The database removes what belongs to them (ON DELETE CASCADE). */
 	@Modifying
 	@Query("DELETE FROM TestRun r WHERE r.id = :id AND r.browserIdHash = :browserIdHash")
 	int deleteOwned(UUID id, String browserIdHash);

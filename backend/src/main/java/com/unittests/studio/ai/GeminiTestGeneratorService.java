@@ -1,12 +1,14 @@
 package com.unittests.studio.ai;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import com.unittests.studio.history.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -88,18 +90,33 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 	}
 
 	@Override
-	public AiResultDto generate(String sourceName, String sourceCode, Framework framework) {
-		return ask(prompts.systemInstruction(framework), sourceName, sourceCode);
+	public AiResultDto generate(String sourceName, String sourceCode, List<CodeFile> otherFiles,
+			Framework framework) {
+		return ask(prompts.systemInstruction(framework, !otherFiles.isEmpty()),
+				input(sourceName, sourceCode, otherFiles));
 	}
 
 	@Override
-	public AiResultDto repair(String sourceName, String sourceCode, String testCode, String problems,
-			Framework framework) {
-		return ask(prompts.repairInstruction(framework), sourceName, sourceCode, testCode, problems);
+	public AiResultDto repair(String sourceName, String sourceCode, List<CodeFile> otherFiles, String testCode,
+			String problems, Framework framework) {
+		List<String> input = input(sourceName, sourceCode, otherFiles);
+		input.add(testCode);
+		input.add(problems);
+		return ask(prompts.repairInstruction(framework, !otherFiles.isEmpty()), input);
+	}
+
+	private static List<String> input(String sourceName, String sourceCode, List<CodeFile> otherFiles) {
+		List<String> input = new ArrayList<>(List.of(sourceName, sourceCode));
+		if (!otherFiles.isEmpty()) {
+			input.add(otherFiles.stream()
+				.map(file -> "File: " + file.name() + "\n\n" + file.code())
+				.collect(Collectors.joining("\n\n")));
+		}
+		return input;
 	}
 
 	/** The input is untrusted, so it is always kept apart from the instruction. */
-	private AiResultDto ask(String instruction, String... input) {
+	private AiResultDto ask(String instruction, List<String> input) {
 		// Checked here, because the HTTP client would repeat a malformed key in its error message
 		if (!PRINTABLE_ASCII.matcher(apiKey).matches()) {
 			throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -121,12 +138,12 @@ class GeminiTestGeneratorService implements AiTestGeneratorClient {
 				tokens.isInt() ? tokens.asInt() : null);
 	}
 
-	private Map<String, Object> requestBody(String instruction, String... input) {
+	private Map<String, Object> requestBody(String instruction, List<String> input) {
 		return Map.of("model", model,
 				// Asks Google not to keep the conversation
 				"store", false,
 				"system_instruction", instruction,
-				"input", Stream.of(input).map(GeminiTestGeneratorService::text).toList(),
+				"input", input.stream().map(GeminiTestGeneratorService::text).toList(),
 				"generation_config", Map.of("max_output_tokens", MAX_OUTPUT_TOKENS),
 				"response_format", Map.of("type", "text", "mime_type", "application/json", "schema", answerSchema));
 	}

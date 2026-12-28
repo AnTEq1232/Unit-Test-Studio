@@ -52,6 +52,7 @@ export interface TestRunSummary {
 
 export interface TestRun extends TestRunSummary {
   sourceCode: string;
+  otherFiles: CodeFile[];
   generatedTestCode: string;
   modelUsed: string;
   tokensUsed: number | null;
@@ -62,6 +63,12 @@ export interface TestRun extends TestRunSummary {
   repair: RepairStatus | null;
 }
 
+/** A file that the tested one uses, named by its path relative to the folder of the tested one. */
+export interface CodeFile {
+  name: string;
+  code: string;
+}
+
 export interface GithubFile {
   sourceName: string;
   sourceCode: string;
@@ -69,6 +76,7 @@ export interface GithubFile {
 
 export interface GenerationRequest {
   sourceCode: string;
+  otherFiles: CodeFile[];
   sourceName: string;
   sourceUrl: string | null;
   framework: Framework;

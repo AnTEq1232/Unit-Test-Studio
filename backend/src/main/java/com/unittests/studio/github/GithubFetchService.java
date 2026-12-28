@@ -5,8 +5,18 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.ClientHttpResponse;
@@ -14,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/** Downloads one source file from a public GitHub repository. */
+/** Downloads source files from a public GitHub repository. */
 @Service
 class GithubFetchService {
 
@@ -24,6 +34,10 @@ class GithubFetchService {
 
 	private static final String BYTE_ORDER_MARK = "\uFEFF";
 
+	private static final Pattern EXTENSION = Pattern.compile("(.+)\\.(java|tsx?|jsx?)");
+
+	private static final List<String> SCRIPTS = List.of(".tsx", ".ts", ".jsx", ".js");
+
 	private final RestClient githubRestClient;
 
 	GithubFetchService(RestClient githubRestClient) {
@@ -32,6 +46,53 @@ class GithubFetchService {
 
 	GithubFile fetch(String url) {
 		GithubFileUrl file = GithubFileUrl.parse(url);
+		return new GithubFile(file.fileName(), download(file));
+	}
+
+	/** Returns those of the files that exist and can be used, in the same order and named by their paths. */
+	List<CodeFile> fetchRelated(String url, List<String> paths) {
+		GithubFileUrl file = GithubFileUrl.parse(url);
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			List<CompletableFuture<CodeFile>> downloads = paths.stream()
+				.distinct()
+				.map(path -> CompletableFuture.supplyAsync(() -> findRelated(file, path), threads))
+				.toList();
+			return downloads.stream().map(CompletableFuture::join).filter(Objects::nonNull).toList();
+		}
+		catch (CompletionException ex) {
+			throw ex.getCause() instanceof ApiException failure ? failure : ex;
+		}
+	}
+
+	private CodeFile findRelated(GithubFileUrl file, String path) {
+		for (String name : possibleNames(path)) {
+			try {
+				return new CodeFile(name, download(file.resolve(name)));
+			}
+			catch (ApiException ex) {
+				if (ex.getStatus() == HttpStatus.TOO_MANY_REQUESTS || ex.getStatus() == HttpStatus.BAD_GATEWAY) {
+					throw ex;
+				}
+				// Missing, too large or not text
+			}
+		}
+		return null;
+	}
+
+	/** An import may leave out the extension, name a folder, or say .js for a TypeScript file. */
+	private static List<String> possibleNames(String path) {
+		Matcher file = EXTENSION.matcher(path);
+		if (file.matches()) {
+			return switch (file.group(2)) {
+				case "js" -> List.of(path, file.group(1) + ".ts", file.group(1) + ".tsx");
+				case "jsx" -> List.of(path, file.group(1) + ".tsx");
+				default -> List.of(path);
+			};
+		}
+		return Stream.of(path, path + "/index").flatMap(name -> SCRIPTS.stream().map(name::concat)).toList();
+	}
+
+	private String download(GithubFileUrl file) {
 		byte[] content;
 		try {
 			content = githubRestClient.get()
@@ -42,7 +103,7 @@ class GithubFetchService {
 			throw new ApiException(HttpStatus.BAD_GATEWAY,
 					"Could not download the file from GitHub. Check your connection and try again.");
 		}
-		return new GithubFile(file.fileName(), decode(content));
+		return decode(content);
 	}
 
 	private static byte[] readContent(ClientHttpResponse response) throws IOException {

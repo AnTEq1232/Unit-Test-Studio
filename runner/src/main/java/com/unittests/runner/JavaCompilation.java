@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +21,7 @@ import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
-/** Compiles the pasted code first and the test after it, so it is known which of them has a problem. */
+/** Compiles the pasted code with the files it uses first and the test after it, so it is known which of them has a problem. */
 final class JavaCompilation {
 
 	/** In "Prices.first()" the compiler calls a missing class a variable, so the name has to look like a class. */
@@ -35,24 +36,31 @@ final class JavaCompilation {
 
 	/** Returns null when everything compiled, or the reason why the tests cannot run. */
 	static RunResult compile(RunRequest request, Path classes) throws IOException {
-		List<Diagnostic<? extends JavaFileObject>> errors = compile(request.sourceCode(), classes);
+		List<Diagnostic<? extends JavaFileObject>> errors = compile(sources(request), classes);
 		if (!errors.isEmpty()) {
 			String missing = missingNames(errors);
 			return missing.isEmpty() ? RunResult.notRun(Status.CODE_DOES_NOT_COMPILE, describe(errors.getFirst()))
 					: RunResult.notRun(Status.NEEDS_OTHER_CODE, missing);
 		}
-		errors = compile(request.testCode(), classes);
+		errors = compile(List.of(new CodeInMemory("", request.testCode())), classes);
 		return errors.isEmpty() ? null
 				: RunResult.notRun(Status.TEST_DOES_NOT_COMPILE, describe(errors.getFirst()));
 	}
 
-	private static List<Diagnostic<? extends JavaFileObject>> compile(String code, Path classes) throws IOException {
+	private static List<CodeInMemory> sources(RunRequest request) {
+		List<CodeInMemory> sources = new ArrayList<>();
+		sources.add(new CodeInMemory("", request.sourceCode()));
+		request.otherFiles().forEach(file -> sources.add(new CodeInMemory(file.name(), file.code())));
+		return sources;
+	}
+
+	private static List<Diagnostic<? extends JavaFileObject>> compile(List<CodeInMemory> sources, Path classes) throws IOException {
 		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
 		DiagnosticCollector<JavaFileObject> problems = new DiagnosticCollector<>();
 		try (JavaFileManager files = compiler.getStandardFileManager(problems, Locale.ENGLISH, null)) {
 			// Annotation processors would run code while compiling
 			List<String> options = List.of("-proc:none", "-nowarn", "-parameters", "-g", "-d", classes.toString());
-			compiler.getTask(Writer.nullWriter(), files, problems, options, null, List.of(new CodeInMemory(code)))
+			compiler.getTask(Writer.nullWriter(), files, problems, options, null, sources)
 				.call();
 		}
 		return problems.getDiagnostics().stream().filter(problem -> problem.getKind() == Diagnostic.Kind.ERROR).toList();
@@ -78,7 +86,8 @@ final class JavaCompilation {
 	}
 
 	private static String describe(Diagnostic<?> error) {
-		return "line " + error.getLineNumber() + ": " + error.getMessage(Locale.ENGLISH).lines().findFirst().orElse("");
+		String file = error.getSource() instanceof CodeInMemory source ? source.label : "";
+		return file + "line " + error.getLineNumber() + ": " + error.getMessage(Locale.ENGLISH).lines().findFirst().orElse("");
 	}
 
 	/** Pasted code has no reliable file name, so any class name is accepted. */
@@ -86,8 +95,12 @@ final class JavaCompilation {
 
 		private final String code;
 
-		CodeInMemory(String code) {
+		/** Says in which file a problem is. Empty for the pasted code and the test. */
+		private final String label;
+
+		CodeInMemory(String name, String code) {
 			super(URI.create("string:///Code.java"), Kind.SOURCE);
+			this.label = name.isEmpty() ? "" : name.substring(name.lastIndexOf('/') + 1) + ", ";
 			this.code = code;
 		}
 

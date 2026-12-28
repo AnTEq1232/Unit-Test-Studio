@@ -30,9 +30,10 @@ class TestGenerationService {
 	TestRunDetails generate(TestGenerationRequest request, String browserIdHash) {
 		String sourceUrl = checkedUrl(request.sourceUrl());
 		dailyLimit.use();
-		AiResultDto result = ai.generate(request.sourceName(), request.sourceCode(), request.framework());
+		AiResultDto result = ai.generate(request.sourceName(), request.sourceCode(), request.otherFiles(),
+				request.framework());
 		return history.save(new NewTestRun(browserIdHash, request.sourceName(), sourceUrl, request.framework(),
-				request.sourceCode(), result.testCode(), result.modelUsed(), result.tokensUsed(), result.newEdgeCases()));
+				request.sourceCode(), request.otherFiles(), result.testCode(), result.modelUsed(), result.tokensUsed(), result.newEdgeCases()));
 	}
 
 	/** Pasted code has no link. Any other value must be a link the application could have fetched. */

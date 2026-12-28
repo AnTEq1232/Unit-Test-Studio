@@ -23,7 +23,7 @@ function describe({ status, detail, tests }: TestExecution): ExecutionSummary {
     case "COMPLETED":
       return summarizeTests(tests);
     case "NEEDS_OTHER_CODE":
-      return { text: `Not run: this file needs ${detail ?? "other code"}, which is not in it. Check the tests in your project.` };
+      return { text: `Not run: the code needs ${detail ?? "another file"}, which is missing. Check the tests in your project.` };
     case "CODE_DOES_NOT_COMPILE":
       return { text: `Not run: the pasted code does not compile${inBrackets(detail)}.` };
     case "TEST_DOES_NOT_COMPILE":

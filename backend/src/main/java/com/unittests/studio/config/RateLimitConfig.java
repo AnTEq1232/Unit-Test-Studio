@@ -21,6 +21,11 @@ class RateLimitConfig {
 	}
 
 	@Bean
+	Bucket githubRelatedBucket() {
+		return perMinute(20);
+	}
+
+	@Bean
 	Bucket generationBucket(@Value("${studio.generation.per-minute}") int limit) {
 		return perMinute(limit);
 	}
@@ -37,6 +42,13 @@ class RateLimitConfig {
 			@Qualifier("githubFetchBucket") Bucket githubFetchBucket,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
 		return limited("/api/github/fetch", githubFetchBucket, exceptionResolver);
+	}
+
+	@Bean
+	FilterRegistrationBean<RateLimitFilter> githubRelatedRateLimit(
+			@Qualifier("githubRelatedBucket") Bucket githubRelatedBucket,
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+		return limited("/api/github/related", githubRelatedBucket, exceptionResolver);
 	}
 
 	@Bean

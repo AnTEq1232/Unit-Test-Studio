@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import com.unittests.studio.history.ExecutionStatus;
 import com.unittests.studio.history.Framework;
 import com.unittests.studio.history.NewExecution;
@@ -60,13 +61,15 @@ class SocketTestRunnerClientTests {
 				{"status": "COMPLETED", "detail": null,
 				 "tests": [{"testName": "adds", "outcome": "FAILED", "message": "Expected 2, but got 1."}]}""");
 
-		NewExecution result = client().run(Framework.JAVA_JUNIT5, "A.java", "class A {}", "class ATest {}");
+		NewExecution result = client().run(Framework.JAVA_JUNIT5, "A.java", "class A {}",
+				List.of(new CodeFile("B.java", "class B {}")), "class ATest {}");
 
 		assertThat(result).isEqualTo(new NewExecution(ExecutionStatus.COMPLETED, null,
 				List.of(new NewTestResult("adds", TestOutcome.FAILED, "Expected 2, but got 1."))));
 		assertThat(json.readTree(request.join()))
 			.isEqualTo(json.readTree("""
-					{"sourceName": "A.java", "sourceCode": "class A {}", "testCode": "class ATest {}"}"""));
+					{"sourceName": "A.java", "sourceCode": "class A {}",
+					 "otherFiles": [{"name": "B.java", "code": "class B {}"}], "testCode": "class ATest {}"}"""));
 	}
 
 	@Test
@@ -74,7 +77,7 @@ class SocketTestRunnerClientTests {
 		runnerAnswers("{\"status\": \"NO_TESTS\", \"tests\": []}");
 
 		NewExecution result = new SocketTestRunnerClient("", socket.toString(), json).run(Framework.TS_VITEST, "a.ts", "",
-				"");
+				List.of(), "");
 
 		assertThat(result.status()).isEqualTo(ExecutionStatus.NO_TESTS);
 	}
@@ -114,7 +117,7 @@ class SocketTestRunnerClientTests {
 
 	private static String assertUnavailable(SocketTestRunnerClient client) {
 		String[] message = new String[1];
-		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> client.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", "class ATest {}"))
+		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> client.run(Framework.JAVA_JUNIT5, "A.java", "class A {}", List.of(), "class ATest {}"))
 			.satisfies(ex -> {
 				assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
 				message[0] = ex.getMessage();

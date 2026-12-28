@@ -32,7 +32,7 @@ it("ends every reason as a sentence", () => {
 });
 
 it.each<[ExecutionStatus, string | null, string]>([
-  ["NEEDS_OTHER_CODE", "Price, Tax", "Not run: this file needs Price, Tax, which is not in it."],
+  ["NEEDS_OTHER_CODE", "Price, Tax", "Not run: the code needs Price, Tax, which is missing."],
   ["CODE_DOES_NOT_COMPILE", "line 3: ';' expected", "Not run: the pasted code does not compile (line 3: ';' expected)."],
   ["TEST_DOES_NOT_COMPILE", null, "Not run: the generated tests do not compile."],
   ["NO_TESTS", null, "Not run: no tests were found"],

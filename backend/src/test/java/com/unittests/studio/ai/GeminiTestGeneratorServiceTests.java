@@ -15,6 +15,7 @@ import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import com.unittests.studio.common.ApiException;
+import com.unittests.studio.common.CodeFile;
 import com.unittests.studio.config.RestClientConfig;
 import com.unittests.studio.history.EdgeCaseCategory;
 import com.unittests.studio.history.Framework;
@@ -109,13 +110,28 @@ class GeminiTestGeneratorServiceTests {
 	void sendsTheTestsAndTheProblemsAsDataForARepair() {
 		geminiAnswers(200, interaction("completed", VALID_ANSWER));
 
-		service(KEY).repair("Cart.java", CODE, "class Old {}", "line 1: wrong", Framework.JAVA_JUNIT5);
+		service(KEY).repair("Cart.java", CODE, List.of(), "class Old {}", "line 1: wrong", Framework.JAVA_JUNIT5);
 
 		JsonNode request = requests.getFirst();
 		assertThat(request.path("system_instruction").asString()).contains("problems").doesNotContain("Old", "line 1");
 		assertThat(request.path("input").size()).isEqualTo(4);
 		assertThat(request.path("input").get(2).path("text").asString()).isEqualTo("class Old {}");
 		assertThat(request.path("input").get(3).path("text").asString()).isEqualTo("line 1: wrong");
+	}
+
+	@Test
+	void sendsOtherFilesAsOnePartOfTheInput() {
+		geminiAnswers(200, interaction("completed", VALID_ANSWER));
+
+		service(KEY).generate("Cart.java", CODE,
+				List.of(new CodeFile("Price.java", "class Price {}"), new CodeFile("../Vat.java", "class Vat {}")),
+				Framework.JAVA_JUNIT5);
+
+		JsonNode request = requests.getFirst();
+		assertThat(request.path("system_instruction").asString()).contains("other files").doesNotContain("Price", "Vat");
+		assertThat(request.path("input").size()).isEqualTo(3);
+		assertThat(request.path("input").get(2).path("text").asString())
+			.isEqualTo("File: Price.java\n\nclass Price {}\n\nFile: ../Vat.java\n\nclass Vat {}");
 	}
 
 	@Test
@@ -216,7 +232,7 @@ class GeminiTestGeneratorServiceTests {
 	}
 
 	private AiResultDto generate() {
-		return service(KEY).generate("Cart.java", CODE, Framework.JAVA_JUNIT5);
+		return service(KEY).generate("Cart.java", CODE, List.of(), Framework.JAVA_JUNIT5);
 	}
 
 	private String assertFails(HttpStatus status) {
@@ -226,7 +242,7 @@ class GeminiTestGeneratorServiceTests {
 	private static String assertFails(GeminiTestGeneratorService service, HttpStatus status) {
 		String[] message = new String[1];
 		assertThatExceptionOfType(ApiException.class)
-			.isThrownBy(() -> service.generate("Cart.java", CODE, Framework.JAVA_JUNIT5))
+			.isThrownBy(() -> service.generate("Cart.java", CODE, List.of(), Framework.JAVA_JUNIT5))
 			.satisfies(ex -> {
 				assertThat(ex.getStatus()).isEqualTo(status);
 				message[0] = ex.getMessage();

@@ -25,7 +25,8 @@ class TestExecutionService {
 			return run;
 		}
 		return history.saveExecution(id, browserIdHash,
-				runner.run(run.framework(), run.sourceName(), run.sourceCode(), run.generatedTestCode()));
+				runner.run(run.framework(), run.sourceName(), run.sourceCode(), run.otherFiles(),
+						run.generatedTestCode()));
 	}
 
 }
