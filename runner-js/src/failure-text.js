@@ -1,3 +1,5 @@
+import { describeDifference, inPlainWords } from "./plain-words.js";
+
 const MAX_TEXT = 500;
 
 /** Mistakes in using Vitest, which say nothing about the code. */
@@ -19,14 +21,20 @@ export function describeFailure(error, thrownInTest) {
 
 function explain(error, text) {
   if (!text) return "The test failed without a message.";
+  const fromLibrary = error.name === "AssertionError"
+    || (/^(Error|TestingLibraryElementError)$/.test(error.name) && !isThrownByCode(error));
+  const plain = fromLibrary && inPlainWords(error);
+  if (plain) return plain;
   const equality = /^expected (.+)(?<! not) to (?:be|equal|deeply equal|strictly equal) (.+)$/.exec(text);
   if (error.name === "AssertionError") {
+    const shortened = equality && /…|\bObject \(|\bArray \(/.test(text) && describeDifference(error.diff);
+    if (shortened) return shortened;
     return equality && !/^(greater|less|close|truthy|falsy|called|an? |one of|within)/.test(equality[2])
       ? `Expected ${equality[2]}, but got ${equality[1]}.`
       : text[0].toUpperCase() + text.slice(1);
   }
   if (error.name === "TestTimeoutError") return text.split(". ")[0];
-  if (/^(Error|TestingLibraryElementError)$/.test(error.name) && !isThrownByCode(error)) {
+  if (fromLibrary) {
     return text.replace(/ \(test file: .*\)$/, "");
   }
   return `The code threw ${error.name ?? "an error"}: ${text}`;

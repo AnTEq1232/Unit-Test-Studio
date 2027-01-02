@@ -100,7 +100,7 @@ unit-test-studio/
 ├── runner-js/                # its own npm project
 │   ├── Dockerfile
 │   ├── package.json
-│   ├── src/                  # server, runner, test-process, check, reporter, failure-text, names
+│   ├── src/                  # server, runner, test-process, check, reporter, failure-text, plain-words, names
 │   └── test/
 └── frontend/
     ├── Dockerfile
@@ -250,6 +250,7 @@ Agreed in December 2026. Pasted code and generated tests are untrusted, so only 
 - The tests could forge the answer, so the backend checks it like any other input. Neither side logs the code or the messages of failed tests.
 - Every run is a new process, stopped after 20 seconds together with everything it started.
 - A failed test is never changed to pass. It is shown as a possible bug in the code, or as an incorrect test when Mockito or Vitest says so, or when the test uses a name that does not exist.
+- The runners say in one plain sentence what the test expected and what it saw instead, agreed in January 2027 (`FailureText`, `plain-words.js`). A message they do not know is shown as the library wrote it. Cover new ones with the real message of the library, not a copy of it.
 - `runner-js` checks imports before running. Imported styles and pictures are replaced with empty ones. Other files and libraries mean `NEEDS_OTHER_CODE`, and so does code that exports nothing. Types are removed and not checked.
 - `runner-js` runs the tests in a thread of one process (`pool: "threads"`), so stopping that process leaves nothing behind.
 - Tests that do not compile, are missing, or are `BROKEN` get one repair by Gemini, agreed in December 2026. `TestRepairService` accepts it only when there are fewer problems and every test that passed or failed before has the same code (without spaces and comments) and the same result. Otherwise the first tests stay. When the first tests did not compile, there is no earlier result to compare, so only the instructions tell the model not to change expected values.

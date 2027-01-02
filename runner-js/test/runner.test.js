@@ -123,10 +123,10 @@ describe("running tests", { concurrency: 2 }, () => {
     assert.deepEqual(result, {
       object: ["FAILED", "Expected { a: 2 }, but got { a: 1 }."],
       not: ["FAILED", "Expected 1 not to be 1"],
-      greater: ["FAILED", "Expected 1 to be greater than 3"],
+      greater: ["FAILED", "Expected a value greater than 3, but got 1."],
       thrown: ["FAILED", "The code threw RangeError: Too much"],
-      page: ["FAILED", "Expected element to have text content: Bye. Received: Hi"],
-      missing: ["FAILED", 'Unable to find an accessible element with the role "button"'],
+      page: ["FAILED", 'Expected the element to have the text "Bye", but got "Hi".'],
+      missing: ["FAILED", 'Expected an element with the role "button" on the page, but there is no visible one.'],
       waits: ["FAILED", "Test timed out in 50ms"],
     });
   });
