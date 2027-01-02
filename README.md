@@ -76,7 +76,7 @@ Use the `127.0.0.1` addresses and not `localhost`: a browser treats them as two 
 
 ## How the interface works
 
-The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After the tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. When it uses other files of the project, the "Also uses" row lists them and names the missing ones. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
+The left panel holds the code, and the right one shows the generated tests. The "What is tested" tab explains every test: what it checks and which mistake it would catch. Clicking an explanation shows that test in the code. After the tests are run, every test has a mark, and the failed ones are at the top with the reason. Code can be pasted, dropped as a file or fetched from GitHub. When it uses other files of the project, the "Also uses" row lists them and names the missing ones. Clicking a name shows that file in the editor, where it can be changed too. `Ctrl+Enter` (`⌘+Enter` on a Mac) generates the tests. The interface talks only to the backend, through one address: nginx forwards `/api` to it, and during development Vite does the same. The code editor (Monaco) and the fonts are served locally, not from a CDN.
 
 ## How the history works
 

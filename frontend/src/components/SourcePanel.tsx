@@ -4,7 +4,7 @@ import type { Theme } from "../lib/theme";
 import { Button, SwapLabel } from "./Button";
 import { CodeEditor } from "./CodeEditor";
 import { GithubImportBar } from "./GithubImportBar";
-import { OtherFiles } from "./OtherFiles";
+import { FileName, OtherFiles } from "./OtherFiles";
 
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ Enter" : "Ctrl Enter";
 
@@ -12,6 +12,8 @@ interface Props {
   name: string;
   code: string;
   others: CodeFile[];
+  /** The other file shown in the editor, or null for the tested one. */
+  openFile: CodeFile | null;
   missing: string[];
   framework: Framework;
   theme: Theme;
@@ -24,17 +26,26 @@ interface Props {
   onFrameworkChange: (framework: Framework) => void;
   onFetchingChange: (fetching: boolean) => void;
   onFetched: (file: GithubFile, url: string) => Promise<void>;
+  /** Gets null for the tested file. */
+  onOpenFile: (file: CodeFile | null) => void;
   onRemoveOther: (file: CodeFile) => void;
   onGenerate: () => void;
 }
 
 export function SourcePanel(props: Props) {
-  const { name, code, others, missing, framework, theme, error, busy, fetching, canGenerate, dragging } = props;
+  const { name, others, openFile, missing, framework, theme, error, busy, fetching, canGenerate, dragging } = props;
+  const code = openFile?.code ?? props.code;
   return (
     <section className="panel" aria-label="Your code">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2 pl-4 max-md:h-[52px]">
-        <h2 className={`mr-auto truncate ${name ? "font-mono text-[12.5px] font-medium tracking-normal" : ""}`}>
-          {name || "Your code"}
+        <h2
+          className={`mr-auto ${others.length > 0 ? "flex min-w-0 self-stretch" : "truncate"} ${name ? "font-mono text-[12.5px] font-medium tracking-normal" : ""}`}
+        >
+          {others.length > 0 ? (
+            <FileName name={name || "Your code"} open={!openFile} onOpen={() => props.onOpenFile(null)} />
+          ) : (
+            name || "Your code"
+          )}
         </h2>
         <GithubImportBar disabled={busy} onLoadingChange={props.onFetchingChange} onFetched={props.onFetched} />
         <label className="relative shrink-0">
@@ -59,16 +70,20 @@ export function SourcePanel(props: Props) {
         missing={missing}
         searching={fetching}
         disabled={busy || fetching}
+        openName={openFile?.name ?? null}
+        onOpen={props.onOpenFile}
         onRemove={props.onRemoveOther}
       />
 
       <div className="min-h-0 flex-1">
         <CodeEditor
-          label="Source code"
+          label={openFile ? `Source code of ${openFile.name}` : "Source code"}
+          path={openFile ? `other/${encodeURIComponent(openFile.name)}` : "tested"}
           value={code}
           framework={framework}
           theme={theme}
-          readOnly={busy}
+          // The files that are still arriving from GitHub would replace the changes
+          readOnly={busy || (fetching && openFile !== null)}
           placeholder="Paste Java or TypeScript, or drop a file"
           onChange={props.onCodeChange}
         />

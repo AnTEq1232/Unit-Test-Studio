@@ -366,6 +366,54 @@ describe("other files", () => {
     expect(sent()).toEqual([{ name: "ui/Button.tsx", code: "export const Button = 2;" }]);
   });
 
+  it("shows another file, and its changes are sent with the tested one", async () => {
+    render(<StudioPage />);
+    drop(cart(), button());
+    await userEvent.click(await screen.findByRole("button", { name: "ui/Button.tsx" }));
+    const other = screen.getByLabelText<HTMLTextAreaElement>("Source code of ui/Button.tsx");
+    expect(other.value).toBe("export const Button = 1;");
+    expect(screen.getByRole("button", { name: "ui/Button.tsx" }).getAttribute("aria-current")).toBe("true");
+    fireEvent.change(other, { target: { value: "export const Button = 3;" } });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cart.tsx" }));
+    expect(source().value).toBe(CART);
+    await userEvent.click(generateButton());
+    expect(vi.mocked(api.generateTests).mock.calls[0][0]).toMatchObject({
+      sourceName: "Cart.tsx",
+      sourceCode: CART,
+      otherFiles: [{ name: "ui/Button.tsx", code: "export const Button = 3;" }],
+    });
+  });
+
+  it("keeps another file when its code is cleared", async () => {
+    render(<StudioPage />);
+    drop(cart(), button());
+    await userEvent.click(await screen.findByRole("button", { name: "ui/Button.tsx" }));
+    fireEvent.change(screen.getByLabelText("Source code of ui/Button.tsx"), { target: { value: "" } });
+    expect(screen.getByLabelText("Source code of ui/Button.tsx")).toHaveProperty("value", "");
+    screen.getByRole("heading", { name: "Cart.tsx" });
+  });
+
+  it("returns to the tested file when the shown one is removed", async () => {
+    render(<StudioPage />);
+    drop(cart(), button());
+    await userEvent.click(await screen.findByRole("button", { name: "ui/Button.tsx" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove ui/Button.tsx" }));
+    expect(source().value).toBe(CART);
+  });
+
+  it("does not allow changes in another file while more are arriving from GitHub", async () => {
+    vi.mocked(api.fetchGithubFile).mockResolvedValue({ sourceName: "Cart.tsx", sourceCode: CART });
+    vi.mocked(api.fetchRelatedFiles)
+      .mockResolvedValueOnce([{ name: "ui/Button.tsx", code: 'import "./Icon"' }])
+      .mockReturnValue(new Promise(() => {}));
+    render(<StudioPage />);
+    await userEvent.click(screen.getByRole("button", { name: "From GitHub" }));
+    await userEvent.type(screen.getByLabelText(/Link to a file/), "https://github.com/a/b/blob/main/Cart.tsx{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "ui/Button.tsx" }));
+    expect(screen.getByLabelText("Source code of ui/Button.tsx")).toHaveProperty("readOnly", true);
+  });
+
   it("opens an unrelated file and names the ones that are not used", async () => {
     render(<StudioPage />);
     drop(cart(), button(), new File(["export {}"], "extra.ts"));

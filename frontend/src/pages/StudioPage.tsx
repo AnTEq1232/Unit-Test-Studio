@@ -36,6 +36,7 @@ const MAX_SEARCHES = 8;
 export function StudioPage() {
   const [theme, toggleTheme] = useTheme();
   const [source, setSource] = useState(NOTHING);
+  const [openName, setOpenName] = useState<string | null>(null);
   const [framework, setFramework] = useState<Framework>("JAVA_JUNIT5");
   const [run, setRun] = useState<TestRun | null>(null);
   const [execution, setExecution] = useState<ExecutionState | null>(null);
@@ -49,6 +50,8 @@ export function StudioPage() {
     () => linkFiles({ name: sourceName, code: source.code }, source.others, framework, aliasRootFor(source.url)),
     [sourceName, source, framework],
   );
+  // A file that the code no longer uses gives way to the tested one
+  const openFile = used.find((file) => file.name === openName) ?? null;
   const problem = source.code.length > MAX_CHARACTERS ? TOO_LONG : limitProblem(source.code, used);
   // A file from GitHub replaces the code when it arrives, so it has to arrive before generating
   const canGenerate = !busy && !fetching && !problem && source.code.trim() !== "";
@@ -60,8 +63,20 @@ export function StudioPage() {
 
   function openSource(next: Source, nextFramework: Framework, nextRun: TestRun | null = null) {
     setSource({ ...next, code: withSimpleLines(next.code) });
+    setOpenName(null);
     setFramework(nextFramework);
     setRun(nextRun);
+    setError("");
+  }
+
+  function changeCode(code: string, replaced: boolean) {
+    if (openFile) {
+      const origin = origins[used.indexOf(openFile)];
+      setSource({ ...source, others: source.others.map((other) => (other === origin ? { ...other, code } : other)) });
+    } else {
+      // Code pasted over a file no longer belongs to that file
+      setSource(replaced || code === "" ? { ...NOTHING, code } : { ...source, code });
+    }
     setError("");
   }
 
@@ -204,6 +219,7 @@ export function StudioPage() {
           name={source.name}
           code={source.code}
           others={used}
+          openFile={openFile}
           missing={missing}
           framework={framework}
           theme={theme}
@@ -212,15 +228,13 @@ export function StudioPage() {
           fetching={fetching}
           canGenerate={canGenerate}
           dragging={dragging && !busy && !historyOpen}
-          onCodeChange={(code, replaced) => {
-            // Code pasted over a file no longer belongs to that file
-            setSource(replaced || code === "" ? { ...NOTHING, code } : { ...source, code });
-            setError("");
-          }}
+          onCodeChange={changeCode}
           onFrameworkChange={setFramework}
           onFetchingChange={setFetching}
           onFetched={openFetched}
+          onOpenFile={(file) => setOpenName(file?.name ?? null)}
           onRemoveOther={(file) => {
+            if (file === openFile) setOpenName(null);
             const removed = origins[used.indexOf(file)];
             setSource({ ...source, others: source.others.filter((other) => other !== removed) });
             setError("");
