@@ -3,6 +3,7 @@ package com.unittests.studio.generator;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -93,8 +94,15 @@ class DailyUsageLimitTests {
 	}
 
 	@Test
-	void limitMustBePositive() {
-		assertThatIllegalArgumentException().isThrownBy(() -> limit(0, HALF_AN_HOUR_BEFORE_RESET));
+	void zeroTurnsTheLimitOff() {
+		DailyUsageLimit limit = limit(0, HALF_AN_HOUR_BEFORE_RESET);
+
+		assertThatNoException().isThrownBy(limit::use);
+	}
+
+	@Test
+	void limitCannotBeNegative() {
+		assertThatIllegalArgumentException().isThrownBy(() -> limit(-1, HALF_AN_HOUR_BEFORE_RESET));
 	}
 
 	private DailyUsageLimit limit(int perDay, Instant now) {
