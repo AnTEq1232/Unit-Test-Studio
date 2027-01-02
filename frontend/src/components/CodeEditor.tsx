@@ -64,6 +64,8 @@ const OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
 
 interface Props {
   label: string;
+  /** Tells files shown in the same editor apart, so each keeps its own undo history and scroll position. */
+  path?: string;
   value: string;
   framework: Framework;
   theme: Theme;
@@ -75,12 +77,13 @@ interface Props {
   onChange?: (value: string, replaced: boolean) => void;
 }
 
-export function CodeEditor({ label, value, framework, theme, readOnly = false, placeholder, highlight, onChange }: Props) {
-  const length = useRef(value.length);
-  length.current = value.length;
+export function CodeEditor({ label, path, value, framework, theme, readOnly = false, placeholder, highlight, onChange }: Props) {
+  const shown = useRef(value);
+  shown.current = value;
 
   return (
     <Editor
+      path={path}
       value={value}
       language={framework === "JAVA_JUNIT5" ? "java" : "typescript"}
       theme={`studio-${theme}`}
@@ -97,7 +100,11 @@ export function CodeEditor({ label, value, framework, theme, readOnly = false, p
         ]);
       }}
       onChange={(next = "", event) => {
-        const replaced = event.changes.some((change) => change.rangeLength > 0 && change.rangeLength >= length.current);
+        // A read-only editor also reports text that the page itself has put there
+        if (next === shown.current) return;
+        const replaced = event.changes.some((change) => change.rangeLength > 0 && change.rangeLength >= shown.current.length);
+        // The next change can come before the page is drawn again
+        shown.current = next;
         onChange?.(next, replaced);
       }}
     />

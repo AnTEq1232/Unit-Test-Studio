@@ -261,6 +261,7 @@ Agreed in December 2026. Only the main file is tested. The others help Gemini an
 
 - `lib/projectFiles.ts` finds the needed files from the text of the code: relative, `@/` and `~/` imports in TypeScript and JavaScript, and imports of the same project and names from the same package in Java. A Java name that may come from a library (`import java.util.*`) is looked for on GitHub, but not reported as missing.
 - The row "Also uses" lists the files and names the missing ones before generating, so that no generation is wasted. It does not block generating. Files that the code no longer uses are neither shown nor sent.
+- Clicking a file name shows that file in the editor, agreed in January 2027. Every file can be changed there, and the changes are sent with the next generation. Switching never changes which file is tested: its name stays at the top of the panel. While files are still arriving from GitHub, the other ones are read-only.
 - A dropped file has no folder, so it gets the path from the import. A dropped `index` file is used only when one import is left without a file.
 - The names are untrusted paths. `CodeFile` allows `..` only at the beginning and never `node_modules`, and `runner-js` checks again that no file leaves its folder.
 - Libraries other than those in the runners still mean `NEEDS_OTHER_CODE`.
