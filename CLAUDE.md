@@ -123,7 +123,7 @@ unit-test-studio/
 - `test_runs` also has `repair_status` VARCHAR NULL (`STARTED`, `REPAIRED`, `FAILED`), from `V4__repair_tests.sql`. The API adds `POSSIBLE`, which is not saved.
 - `test_results`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `test_name` VARCHAR, `outcome` VARCHAR (`PASSED`, `FAILED`, `BROKEN`), `message` TEXT NULL. `BROKEN` is a test that is written incorrectly.
 - `other_files`: `id` UUID PK, `test_run_id` UUID FK to `test_runs.id` ON DELETE CASCADE, `name` VARCHAR, `code` TEXT, from `V5__other_files.sql`. The name is a path relative to the folder of the tested file, and is unique within a run.
-- `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, which survives restarts and history deletion.
+- `daily_usage`: `usage_date` DATE PK, `request_count` INT. The daily limit counter, used only when that limit is on. It survives restarts and history deletion.
 
 Do not edit a migration that has already run. Add schema changes as `V2__...`, `V3__...`.
 
@@ -160,7 +160,7 @@ Agreed: a browser sees only its own history, based on a random identifier, witho
 - `sourceCode`: at most 15,000 characters, checked in the backend and in the frontend.
 - Other files: at most 10, each with the same limit as `sourceCode`, and 60,000 characters altogether with it (`TestGenerationRequest`, `lib/projectFiles.ts`).
 - A file from GitHub: at most 45,000 bytes, and still 15,000 characters after decoding. A file that is too large gives a readable error. Never cut code silently.
-- Generation: 5 per minute (Bucket4j) and 30 per day (`daily_usage`), shared by the whole application, with the values in `.env` (`GENERATION_LIMIT_PER_MINUTE`, `GENERATION_LIMIT_PER_DAY`). Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
+- Generation: no limit by default, agreed in January 2027, because everyone uses their own key on their own computer. `GENERATION_LIMIT_PER_MINUTE` (Bucket4j) and `GENERATION_LIMIT_PER_DAY` (`daily_usage`) in `.env` turn the limits on, and `0` means no limit. They are shared by the whole application. Increase the daily counter atomically before calling Gemini, so failed generations count too. Requests rejected by CSRF protection count towards neither limit, and invalid ones only towards the minute limit.
 - The daily limit starts again at midnight Pacific time, together with Google's own quota (`DailyUsageLimit`).
 - `POST /api/github/fetch` and `POST /api/github/related`: 20 per minute each, shared by the whole application (`RateLimitConfig`). Requests rejected by CSRF protection do not count.
 - A repair uses one generation of the daily limit, but not of the minute limit, because there is at most one for every generation. nginx waits 400 seconds for it, and the interface 390.
