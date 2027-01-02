@@ -1,5 +1,7 @@
 # Unit Test Studio
 
+[![Tests](https://github.com/AnTEq1232/Unit-Test-Studio/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/AnTEq1232/Unit-Test-Studio/actions/workflows/tests.yml?query=branch%3Amain)
+
 A web application that generates unit tests and a list of edge cases for pasted code or a file from a public GitHub repository. A portfolio project, run locally.
 
 Every test is explained in plain words. It supports Java (JUnit 5 and Mockito) and TypeScript or JavaScript (Vitest and React Testing Library). The tests are also run right away, in a container without internet access, and a failed test may show a bug in the pasted code.
@@ -109,7 +111,7 @@ A component often imports another one, and a class often uses other classes. Suc
 
 `POST /api/tests/generate` sends the code and the added files to Google Gemini, checks the answer and saves it in the history. Do not send secrets or confidential code.
 
-- **Limits:** 15,000 characters of code, 5 generations per minute and 30 per day. The daily counter is kept in the database, so a restart does not reset it.
+- **Limits:** 15,000 characters of code. The number of generations is not limited by the application, only by your Gemini plan. To set your own limits, for example to control the cost of a paid key, change `GENERATION_LIMIT_PER_MINUTE` and `GENERATION_LIMIT_PER_DAY` in `.env` and start the application again. The daily counter is kept in the database, so a restart does not reset it.
 - **Answer format:** Gemini must answer in a fixed JSON format, and the backend checks it again. A cut off or invalid answer gives an error and is not saved.
 - **Instructions hidden in the code:** the code is sent separately from the instructions for the model, which is told to treat it only as data.
 
@@ -132,7 +134,7 @@ Right after generating tests, the interface calls `POST /api/tests/history/{id}/
 - **Isolation:** the pasted code and the tests are untrusted, so the runners have no network, no keys and no access to the database. Their files are read-only, except for a small temporary folder. The backend reaches each of them through a socket file on a volume that only it and that runner share.
 - **Limits:** 20 seconds for compiling and running, 640 MB of memory and one run at a time in each container.
 - **Failed tests** are never changed to pass. They are shown as a possible bug in the code, unless the test itself is written incorrectly, for example when it misuses Mockito or Vitest.
-- **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or are written incorrectly, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more of the daily generations.
+- **Incorrect tests** are repaired automatically, once. When the tests do not compile, are missing, or are written incorrectly, the interface calls `POST /api/tests/history/{id}/repair` and Gemini gets the code, the tests and the problem. The new tests are run too, and replace the first ones only when they are better and every correct test has the same code and the same result. This uses one more generation of the daily limit, if you set one.
 - **React, TypeScript and JavaScript:** styles and pictures imported by the code are replaced with empty ones. Types are removed and not checked, so a mistake in types is not reported.
 - **Not run:** the runners know only Java 21 with JUnit 5, Mockito and AssertJ, and React 19 with Vitest and Testing Library. Code that needs another library or a missing file is marked as not run, with its name. The same happens when the code or the tests do not compile.
 

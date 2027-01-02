@@ -52,6 +52,6 @@ studio:
     java-socket: ${RUNNER_SOCKET:}
     js-socket: ${JS_RUNNER_SOCKET:}
   generation:
-    # Shared by the whole application
-    per-minute: ${GENERATION_LIMIT_PER_MINUTE:5}
-    per-day: ${GENERATION_LIMIT_PER_DAY:30}
+    # Shared by the whole application. 0 means no limit.
+    per-minute: ${GENERATION_LIMIT_PER_MINUTE:0}
+    per-day: ${GENERATION_LIMIT_PER_DAY:0}

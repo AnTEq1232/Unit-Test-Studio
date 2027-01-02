@@ -25,9 +25,10 @@ class RateLimitConfig {
 		return perMinute(20);
 	}
 
+	/** 0 turns the limit off: nobody can send that many requests in a minute. */
 	@Bean
 	Bucket generationBucket(@Value("${studio.generation.per-minute}") int limit) {
-		return perMinute(limit);
+		return perMinute(limit == 0 ? Integer.MAX_VALUE : limit);
 	}
 
 	/** Used by the daily limit. */

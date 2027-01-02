@@ -16,6 +16,7 @@ import org.springframework.util.Assert;
 /**
  * Counts generations per day in the database, so neither a restart nor deleting the history resets
  * the limit. A day starts at midnight Pacific time, when Google renews its own daily quota.
+ * A limit of 0 turns it off, and then nothing is counted.
  */
 @Component
 public class DailyUsageLimit {
@@ -29,7 +30,7 @@ public class DailyUsageLimit {
 	private final int perDay;
 
 	DailyUsageLimit(JdbcClient jdbc, Clock clock, @Value("${studio.generation.per-day}") int perDay) {
-		Assert.isTrue(perDay > 0, "The daily generation limit must be positive");
+		Assert.isTrue(perDay >= 0, "The daily generation limit cannot be negative");
 		this.jdbc = jdbc;
 		this.clock = clock;
 		this.perDay = perDay;
@@ -40,6 +41,9 @@ public class DailyUsageLimit {
 	 * statement, so simultaneous requests cannot exceed the limit.
 	 */
 	public void use() {
+		if (perDay == 0) {
+			return;
+		}
 		ZonedDateTime now = clock.instant().atZone(QUOTA_ZONE);
 		LocalDate today = now.toLocalDate();
 		int updated = jdbc.sql("""
